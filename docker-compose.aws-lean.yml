@@ -12,7 +12,8 @@ services:
     platform: linux/arm64
     env_file: .env.aws
     environment:
-      JAVA_TOOL_OPTIONS: -Xms64m -Xmx256m -XX:MaxMetaspaceSize=128m -XX:+UseSerialGC -XX:TieredStopAtLevel=1
+      # Keep normal tiered compilation for sustained CPU work such as BCrypt.
+      JAVA_TOOL_OPTIONS: -Xms64m -Xmx256m -XX:MaxMetaspaceSize=128m -XX:+UseSerialGC
       SPRING_PROFILES_ACTIVE: postgres
       SERVER_FORWARD_HEADERS_STRATEGY: framework
       MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE: health,info,prometheus
