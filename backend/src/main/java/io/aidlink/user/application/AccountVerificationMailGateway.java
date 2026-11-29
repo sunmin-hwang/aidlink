@@ -1,0 +1,66 @@
+package io.aidlink.user.application;
+
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.annotation.Profile;
+import org.springframework.http.HttpStatus;
+import org.springframework.mail.MailException;
+import org.springframework.mail.javamail.JavaMailSender;
+import org.springframework.mail.javamail.MimeMessageHelper;
+import org.springframework.stereotype.Component;
+import org.springframework.web.server.ResponseStatusException;
+
+import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
+import java.util.Locale;
+import java.util.Set;
+import java.util.stream.Collectors;
+import io.aidlink.mail.MailRecipientPolicy;
+
+@Component
+@Profile("postgres")
+public class AccountVerificationMailGateway {
+    private final JavaMailSender sender;
+    private final boolean enabled;
+    private final String from;
+    private final Set<String> recipients;
+    private final MailRecipientPolicy recipientPolicy;
+
+    public AccountVerificationMailGateway(JavaMailSender sender,
+            @Value("${aidlink.account.mail.enabled:false}") boolean enabled,
+            @Value("${aidlink.account.mail.from:}") String from,
+            @Value("${aidlink.account.mail.allowed-recipients:}") String allowedRecipients,
+            MailRecipientPolicy recipientPolicy) {
+        this.sender = sender;
+        this.enabled = enabled;
+        this.from = from;
+        this.recipientPolicy = recipientPolicy;
+        this.recipients = Arrays.stream(allowedRecipients.split(","))
+                .map(value -> value.trim().toLowerCase(Locale.ROOT))
+                .filter(value -> !value.isEmpty()).collect(Collectors.toUnmodifiableSet());
+    }
+
+    public void requireReady(String email) {
+        if (!enabled || from.isBlank())
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "이메일 인증 발송이 아직 준비되지 않았습니다.");
+        recipientPolicy.requireAllowed(from, email, recipients, "현재는 확인된 테스트 수신 주소에서만 가입을 시험할 수 있습니다.");
+    }
+
+    public void send(String email, String code) {
+        requireReady(email);
+        try {
+            var helper = new MimeMessageHelper(sender.createMimeMessage(), false, StandardCharsets.UTF_8.name());
+            helper.setFrom(from);
+            helper.setTo(email);
+            helper.setSubject("[AIDLINK] 회원가입 이메일 인증");
+            helper.getMimeMessage().setHeader("Resend-Idempotency-Key", "signup-verification/"
+                    + java.util.UUID.randomUUID());
+            helper.setText("AIDLINK 회원가입 화면에 아래 6자리 인증번호를 입력해 주세요.\n\n" + code
+                    + "\n\n15분 동안 유효하며 한 번만 사용할 수 있습니다. 요청하지 않았다면 무시해 주세요.");
+            sender.send(helper.getMimeMessage());
+        } catch (jakarta.mail.MessagingException | MailException exception) {
+            // Do not expose SMTP credentials or uncertain delivery details to clients/logs.
+            throw new ResponseStatusException(HttpStatus.BAD_GATEWAY,
+                    "인증 메일의 발송 결과를 확인하지 못했습니다. 1분 뒤 새 코드를 요청해 주세요.");
+        }
+    }
+}

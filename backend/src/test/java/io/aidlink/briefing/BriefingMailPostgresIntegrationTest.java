@@ -30,7 +30,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 @SpringBootTest(properties={"aidlink.redis.enabled=false", "aidlink.briefing.mail.enabled=true", "aidlink.briefing.mail.scheduling-enabled=false",
-        "aidlink.briefing.mail.from=sender@aidlink.test", "aidlink.briefing.mail.allowed-recipients=mail-briefing-test-owner@example.test,mail-briefing-test-other@example.test",
+        "aidlink.briefing.mail.from=sender@aidlink.test", "aidlink.briefing.mail.allowed-recipients=",
+        "aidlink.mail.allow-any-recipient=true", "aidlink.mail.verified-sender-domain=aidlink.test",
         "spring.mail.host=127.0.0.1","spring.mail.port=11025","spring.mail.properties.mail.smtp.auth=false",
         "spring.mail.properties.mail.smtp.starttls.enable=false","spring.mail.properties.mail.smtp.starttls.required=false"})
 @AutoConfigureMockMvc
