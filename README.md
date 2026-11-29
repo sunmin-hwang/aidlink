@@ -328,6 +328,54 @@ dev에서 수정·검증 → dev push → main으로 병합
 
 인프라 변경은 앱 push와 별개입니다. Terraform `plan`을 검토하고 필요한 변경만 `apply`합니다. 사용자 정의 AMI가 아니라 최신 Ubuntu AMI를 조회하므로 시간이 지난 뒤 plan에서 EC2 교체가 제안될 수 있습니다. `prevent_destroy`를 무심코 해제하지 않습니다.
 
+## 가입 이메일 인증 개발·Resend 설정
+
+로컬 서비스는 Docker의 `http://localhost:3000` 한 곳에서 로그인·가입 인증·브리핑·PDF를 사용합니다. 브라우저의 `/api` 요청은 프런트가 내부 백엔드로 전달하며 `NEXT_PUBLIC_API_BASE_URL` 기본값은 빈 값입니다. 백엔드는 호스트 loopback8080에서 확인할 수 있고 앱 포트3000/8080은 loopback에만 바인딩합니다. 별도 시험용3004/18084 서버는 필요하지 않습니다.
+
+현재 실행 설정의 기준은 Git 제외 루트 `.env`입니다. 초기 Resend 준비 파일 `.env.resend.local`에 입력한 SMTP 키·허용 주소를 이 파일로 통합한 뒤 사용하며, 준비 파일은 Docker가 자동으로 읽지 않습니다. 실제 자격 증명·수신 주소를 예시 파일이나 Git에 넣지 않습니다. 계정 발송과 브리핑 발송/worker는 별도 게이트이며, 브리핑은 주소 확인·테스트 구독·건별 수신 동의가 있어야 합니다.
+
+PostgreSQL 프로필의 신규 가입은 이메일 인증이 필요합니다. `/auth`에서 인증 메일 요청 → 코드 확인 → 비밀번호 입력·가입 순서로 진행합니다. 가입 완료 안내 화면에서 `로그인하러 가기`를 누르면 이메일·비밀번호가 빈 로그인 화면으로 전환되며 자동 로그인하지 않습니다. AWS Compose는 기본적으로 가입을 차단하며, 인증된 발신 도메인과 메일 설정을 준비한 뒤 비공개 `.env.aws`의 `AIDLINK_REGISTRATION_ENABLED=true`로 재개할 수 있습니다. 기존 계정 로그인은 유지됩니다. 메모리 데모에서는 인증 기반 가입을 제공하지 않습니다.
+
+- `POST /api/v1/auth/signup-email/request`: 이메일과 서버가 확인한 요청 IP별 발송 제한. CSRF 필요.
+- `POST /api/v1/auth/signup-email/confirm`: `{email, code}`를 확인해 일회용 `verificationToken` 반환. CSRF 필요.
+- `POST /api/v1/auth/register`: 기존 email/password와 `verificationToken`으로 계정 생성. 이메일 인증 전에는 계정·비밀번호를 저장하지 않습니다.
+
+메일 인증번호는 앞자리 0을 포함하는 6자리 숫자로15분, 확인 후 가입용 토큰은192비트 무작위 값으로10분 동안 유효합니다. 짧은 인증번호는 BCrypt12 해시로, 가입용 토큰은 SHA-256 해시로 DB에 보관하고 성공 시 소비합니다. 잘못된 코드 5회 후 재발급이 필요합니다. 발송은 주소별 60초 간격·시간당 5회, 요청 IP별 시간당 10회입니다. IP는 원문 대신 해시한 제한 키로 저장합니다. 만료 24시간이 지난 인증 정보와 24시간이 지난 요청 제한 기록은 매시간 정리합니다. 실행이 지연돼도 API는 만료 시각부터 거부합니다. SMTP 실패·결과 불확실 시 해당 코드를 폐기하고 제한은 유지하며 자동 재발송하지 않습니다.
+
+기존 브리핑과 같은 `JavaMailSender`/SMTP 설정을 사용하며, 계정용 발송 허용 설정은 별도입니다. [Resend SMTP](https://resend.com/docs/send-with-smtp)는 `smtp.resend.com:587` + STARTTLS, 사용자 `resend`, 비밀번호에 API 키를 사용합니다. 키는 Git 제외 환경 파일에만 넣습니다.
+
+```dotenv
+AIDLINK_ACCOUNT_MAIL_ENABLED=false
+AIDLINK_ACCOUNT_MAIL_FROM=onboarding@resend.dev
+AIDLINK_ACCOUNT_MAIL_ALLOWED_RECIPIENTS=
+AIDLINK_SMTP_HOST=smtp.resend.com
+AIDLINK_SMTP_PORT=587
+AIDLINK_SMTP_USERNAME=resend
+AIDLINK_SMTP_PASSWORD=
+AIDLINK_SMTP_AUTH=true
+AIDLINK_SMTP_STARTTLS=true
+```
+
+Resend 기본 발신 도메인은 가입한 본인 이메일 수신 시험용입니다. 다른 수신자에게 보내기 전 소유 발신 도메인을 인증해야 합니다. 기본 테스트 모드에서는 수신 허용 목록을 설정해야 하며 비어 있으면 모두 차단합니다. 계정 발송 허용과 브리핑 발송·예약 허용은 각각 별도로 켭니다. SMTP 접수는 실제 수신함 도착을 보장하지 않으며 HTTP API idempotency·웹훅 전달 추적을 구현한 것으로 보지 않습니다.
+
+로컬 검증은 격리 PostgreSQL과 Mailpit(외부 전송 없음)에서 수행합니다. CI의 `AIDLINK_SIGNUP_DB_TEST=true`가 가입 인증 PostgreSQL 테스트를 활성화합니다. 테스트 SMTP는 localhost:11025, Mailpit 조회는 localhost:18025를 사용합니다. 운영 가입 재개·키 배치·DNS 변경·외부 발송은 별도 진행합니다.
+
+Resend SMTP 중복 방지에는 `Resend-Idempotency-Key` 헤더를 보냅니다. 가입 인증은 메일 요청별 무작위 UUID, 브리핑 인증은 목적과 코드별 식별자, PDF는 발송 요청 UUID를 사용합니다. 제공자의 24시간 중복 방지는 서버 DB의 장기 중복 방지·취소·UNKNOWN 상태 처리를 대체하지 않습니다. 외부 Resend의 실제 헤더 처리와 수신 여부는 별도 검증 대상입니다.
+
+### 인증된 발신 도메인으로 수신 대상 확대
+
+기본 `AIDLINK_MAIL_ALLOW_ANY_RECIPIENT=false`에서는 계정/브리핑의 수신 허용 목록을 사용하며 빈 목록은 모두 차단합니다. Resend에서 본인 소유 발신 도메인을 인증한 뒤에만 아래 설정으로 일반 수신자에게 확대할 수 있습니다.
+
+```dotenv
+# Example only: replace with a domain whose sending capability is verified in Resend.
+AIDLINK_MAIL_ALLOW_ANY_RECIPIENT=true
+AIDLINK_MAIL_VERIFIED_SENDER_DOMAIN=notify.example.com
+AIDLINK_ACCOUNT_MAIL_FROM=noreply@notify.example.com
+AIDLINK_BRIEFING_MAIL_FROM=noreply@notify.example.com
+```
+
+발신 주소 도메인이 설정과 정확히 일치해야 합니다. 빈 도메인·다른 발신 도메인·기본 `resend.dev`를 일반 발송 모드로 설정하면 발송을 차단합니다. 이 값은 운영자가 Resend 검증 결과를 확인한 뒤 입력하는 설정이며 앱이 DNS나 Resend 상태를 실시간 조회한다는 뜻은 아닙니다. 수신 대상 확대는 이메일 인증·구독 권한·건별 수신 동의·요청 제한·중복 방지·취소 검사를 생략하지 않습니다. 실제 DNS 값은 Resend가 해당 도메인에 생성한 값을 사용하며 임의 예시 값을 게시하지 않습니다.
+
 ## 12. 문제 해결과 운영 종료
 
 | 증상 | 확인할 내용 |
