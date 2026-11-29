@@ -8,6 +8,7 @@ spring:
       "[mail.smtp.auth]": ${AIDLINK_SMTP_AUTH:true}
       "[mail.smtp.starttls.enable]": ${AIDLINK_SMTP_STARTTLS:true}
       "[mail.smtp.starttls.required]": ${AIDLINK_SMTP_STARTTLS:true}
+      "[mail.smtp.ssl.checkserveridentity]": true
       "[mail.smtp.connectiontimeout]": 5000
       "[mail.smtp.timeout]": 5000
       "[mail.smtp.writetimeout]": 5000
@@ -72,6 +73,14 @@ logging:
         environment: ${AIDLINK_ENVIRONMENT:local}
 
 aidlink:
+  mail:
+    allow-any-recipient: ${AIDLINK_MAIL_ALLOW_ANY_RECIPIENT:false}
+    verified-sender-domain: ${AIDLINK_MAIL_VERIFIED_SENDER_DOMAIN:}
+  account:
+    mail:
+      enabled: ${AIDLINK_ACCOUNT_MAIL_ENABLED:false}
+      from: ${AIDLINK_ACCOUNT_MAIL_FROM:}
+      allowed-recipients: ${AIDLINK_ACCOUNT_MAIL_ALLOWED_RECIPIENTS:}
   briefing:
     mail:
       enabled: ${AIDLINK_BRIEFING_MAIL_ENABLED:false}

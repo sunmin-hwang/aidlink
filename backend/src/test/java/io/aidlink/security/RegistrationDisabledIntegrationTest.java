@@ -24,6 +24,14 @@ class RegistrationDisabledIntegrationTest {
     @Test
     void blocksNewAccountsWithoutBlockingExistingAccountLogin() throws Exception {
         accounts.register("existing@example.com", "existing-password-123");
+        mockMvc.perform(post("/api/v1/auth/signup-email/request")
+                        .with(org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf())
+                        .contentType("application/json").content("{\"email\":\"blocked@example.com\"}"))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(post("/api/v1/auth/signup-email/confirm")
+                        .with(org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf())
+                        .contentType("application/json").content("{\"email\":\"blocked@example.com\",\"code\":\"invalid\"}"))
+                .andExpect(status().isForbidden());
 
         mockMvc.perform(post("/api/v1/auth/register")
                         .contentType("application/json")

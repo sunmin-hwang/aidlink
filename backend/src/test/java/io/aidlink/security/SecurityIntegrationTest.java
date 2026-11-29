@@ -20,6 +20,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class SecurityIntegrationTest {
 
     @Autowired
+    private io.aidlink.user.application.UserAccountOperations accounts;
+
+    @Autowired
     private MockMvc mockMvc;
 
     @Test
@@ -51,7 +54,9 @@ class SecurityIntegrationTest {
                         .content("""
                                 {"email":"user@example.com","password":"safe-password-123"}
                                 """))
-                .andExpect(status().isNoContent());
+                .andExpect(status().isServiceUnavailable());
+        // The memory demo cannot bypass the PostgreSQL email verification flow.
+        accounts.register("user@example.com", "safe-password-123");
 
         var loginResult = mockMvc.perform(post("/api/v1/auth/login")
                         .contentType("application/json")

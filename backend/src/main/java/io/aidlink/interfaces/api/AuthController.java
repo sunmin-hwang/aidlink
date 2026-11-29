@@ -1,6 +1,12 @@
 package io.aidlink.interfaces.api;
 
 import io.aidlink.user.application.UserAccountOperations;
+import io.aidlink.user.application.SignupVerificationService;
+import org.springframework.beans.factory.ObjectProvider;
+import jakarta.validation.constraints.Email;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
+import org.springframework.web.server.ResponseStatusException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
@@ -32,17 +38,20 @@ public class AuthController {
     private final UserAccountOperations accounts;
     private final AuthenticationManager authenticationManager;
     private final boolean registrationEnabled;
+    private final ObjectProvider<SignupVerificationService> signup;
     private final SecurityContextRepository securityContextRepository =
             new HttpSessionSecurityContextRepository();
 
     public AuthController(
             UserAccountOperations accounts,
             AuthenticationManager authenticationManager,
-            @Value("${aidlink.security.registration-enabled:true}") boolean registrationEnabled
+            @Value("${aidlink.security.registration-enabled:true}") boolean registrationEnabled,
+            ObjectProvider<SignupVerificationService> signup
     ) {
         this.accounts = accounts;
         this.authenticationManager = authenticationManager;
         this.registrationEnabled = registrationEnabled;
+        this.signup = signup;
     }
 
     @PostMapping("/register")
@@ -51,8 +60,31 @@ public class AuthController {
             return ResponseEntity.status(HttpStatus.FORBIDDEN)
                     .body(Map.of("message", "현재 회원가입이 잠시 중단되어 있습니다."));
         }
-        accounts.register(request.email(), request.password());
+        verification().register(request.email(), request.password(), request.verificationToken());
         return ResponseEntity.noContent().build();
+    }
+
+    public record EmailRequest(@NotBlank @Email @Size(max=320) String email) { }
+    public record ConfirmEmailRequest(@NotBlank @Email @Size(max=320) String email,
+                                      @NotBlank @Size(max=48) String code) { }
+
+    @PostMapping("/signup-email/request")
+    public ResponseEntity<Void> requestSignupEmail(@Valid @RequestBody EmailRequest body, HttpServletRequest request) {
+        verification().request(body.email(), request.getRemoteAddr());
+        return ResponseEntity.noContent().cacheControl(org.springframework.http.CacheControl.noStore()).build();
+    }
+
+    @PostMapping("/signup-email/confirm")
+    public ResponseEntity<Map<String,String>> confirmSignupEmail(@Valid @RequestBody ConfirmEmailRequest body) {
+        return ResponseEntity.ok().cacheControl(org.springframework.http.CacheControl.noStore())
+                .body(Map.of("verificationToken", verification().confirm(body.email(), body.code())));
+    }
+
+    private SignupVerificationService verification() {
+        if (!registrationEnabled) throw new ResponseStatusException(HttpStatus.FORBIDDEN, "현재 회원가입이 잠시 중단되어 있습니다.");
+        var service = signup.getIfAvailable();
+        if (service == null) throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "이메일 인증 가입이 아직 준비되지 않았습니다.");
+        return service;
     }
 
     @PostMapping("/login")
