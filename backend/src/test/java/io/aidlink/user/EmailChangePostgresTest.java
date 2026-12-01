@@ -142,7 +142,7 @@ class EmailChangePostgresTest {
         for(String table:List.of("password_reset_token","email_verification_token","email_change_challenge"))
             assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM "+table+" WHERE user_id=?",Integer.class,id)).isZero();
         fails(HttpStatus.BAD_REQUEST,()->resets.reset("a".repeat(64),"another-password",IP));
-        notices.processPending();
+        notices.processPendingForUser(id);
         assertThat(jdbc.queryForObject("SELECT status FROM account_email_change_notice WHERE user_id=?",String.class,id)).isEqualTo("SENT");
         verify(mail).sendEmailChangedNotice(eq(OLD),eq(NEW),any());
     }
@@ -207,7 +207,7 @@ class EmailChangePostgresTest {
     @Test void notificationFailureDoesNotUndoChangeOrRetryUncertainDelivery() {
         String proof=proof(),code=send(proof);change.confirm(caller,proof,code,IP);
         doThrow(new ResponseStatusException(HttpStatus.BAD_GATEWAY,"uncertain")).when(mail).sendEmailChangedNotice(anyString(),anyString(),any());
-        notices.processPending();notices.processPending();
+        notices.processPendingForUser(id);notices.processPendingForUser(id);
         assertThat(address()).isEqualTo(NEW);
         assertThat(jdbc.queryForObject("SELECT status FROM account_email_change_notice WHERE user_id=?",String.class,id)).isEqualTo("UNKNOWN");
         verify(mail,times(1)).sendEmailChangedNotice(eq(OLD),eq(NEW),any());
@@ -249,7 +249,7 @@ class EmailChangePostgresTest {
         assertThat(code).matches("[0-9]{6}");
         String stored=jdbc.queryForObject("SELECT code_hash FROM email_change_challenge WHERE user_id=?",String.class,id);
         assertThat(passwords.matches(code,stored)).isTrue();assertThat(stored).isNotEqualTo(code);
-        change.confirm(caller,proof,code,IP);notices.processPending();
+        change.confirm(caller,proof,code,IP);notices.processPendingForUser(id);
         JsonNode list=RestClient.create(mailpitUrl).get().uri("/api/v1/messages?limit=100").retrieve().body(JsonNode.class);
         boolean codeFound=false,noticeFound=false;
         for(JsonNode summary:list.path("messages")) {
