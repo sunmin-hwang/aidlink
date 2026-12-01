@@ -2898,3 +2898,7 @@ select:focus {
 .recovery-shell .auth-card > p { margin-block: 1rem; line-height: 1.7; overflow-wrap: anywhere; }
 .recovery-shell form { display: grid; gap: 0.8rem; }
 .recovery-shell input { min-width: 0; width: 100%; }
+.email-change-panel form { display: grid; gap: 0.8rem; margin-block: 1.5rem; }
+.email-change-panel input { min-width: 0; width: 100%; }
+.email-change-panel p, .email-change-panel strong { overflow-wrap: anywhere; }
+.email-change-panel .page-heading h1 { font-size: clamp(1.8rem, 5vw, 2.8rem); }

@@ -102,6 +102,11 @@ export default function ProfilePage() {
         <p>처음에는 꼭 필요한 정보만 입력하세요. 모르는 항목은 비워두어도 탈락으로 판단하지 않습니다.</p>
       </header>
 
+      {authenticated && <section className="form-section" aria-label="계정 설정">
+        <div className="section-heading"><div><h2>계정 설정</h2><p>이메일 인증을 거쳐 로그인 주소를 변경할 수 있습니다.</p></div></div>
+        <Link className="secondary-link" href="/profile/email">로그인 이메일 변경 →</Link>
+      </section>}
+
       <form className="profile-form" onSubmit={submit}>
         <section className="form-section">
           <div className="section-heading">
