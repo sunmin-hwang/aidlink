@@ -1,0 +1,27 @@
+# Local UI verification on the existing DB and port 3000; external SMTP is not used.
+# docker compose -f docker-compose.yml -f docker-compose.mailpit.yml up -d backend frontend mailpit
+services:
+  backend:
+    environment:
+      AIDLINK_ACCOUNT_PUBLIC_BASE_URL: http://localhost:3000
+      AIDLINK_ACCOUNT_MAIL_ENABLED: "true"
+      AIDLINK_ACCOUNT_MAIL_FROM: noreply@aidlink.test
+      AIDLINK_ACCOUNT_MAIL_ALLOWED_RECIPIENTS: reset-review@example.test
+      AIDLINK_MAIL_ALLOW_ANY_RECIPIENT: "false"
+      AIDLINK_SMTP_HOST: mailpit
+      AIDLINK_SMTP_PORT: "1025"
+      AIDLINK_SMTP_USERNAME: ""
+      AIDLINK_SMTP_PASSWORD: ""
+      AIDLINK_SMTP_AUTH: "false"
+      AIDLINK_SMTP_STARTTLS: "false"
+      AIDLINK_BRIEFING_MAIL_ENABLED: "false"
+      AIDLINK_BRIEFING_MAIL_SCHEDULING_ENABLED: "false"
+    depends_on:
+      mailpit:
+        condition: service_started
+  mailpit:
+    image: axllent/mailpit:v1.27.4
+    container_name: aidlink-mailpit
+    ports:
+      - "127.0.0.1:18025:8025"
+    restart: unless-stopped
