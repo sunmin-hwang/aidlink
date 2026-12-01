@@ -30,7 +30,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @SpringBootTest(properties={"aidlink.redis.enabled=false", "aidlink.security.registration-enabled=true",
         "aidlink.account.mail.enabled=true", "aidlink.account.mail.from=sender@aidlink.test",
         "aidlink.account.mail.allowed-recipients=signup-owner@example.test,signup-other@example.test",
-        "spring.mail.host=127.0.0.1", "spring.mail.port=11025", "spring.mail.properties.mail.smtp.auth=false",
+        "spring.mail.host=127.0.0.1", "spring.mail.port=${AIDLINK_TEST_SMTP_PORT:11025}", "spring.mail.properties.mail.smtp.auth=false",
         "spring.mail.properties.mail.smtp.starttls.enable=false", "spring.mail.properties.mail.smtp.starttls.required=false"})
 @ActiveProfiles("postgres")
 @AutoConfigureMockMvc
@@ -50,8 +50,12 @@ class SignupVerificationPostgresTest {
 
     @BeforeEach void setup() {
         jdbc.update("DELETE FROM app_user WHERE email IN (?,?)",EMAIL,OTHER);
-        jdbc.update("DELETE FROM signup_email_challenge");
-        jdbc.update("DELETE FROM signup_email_rate");
+        jdbc.update("DELETE FROM signup_email_challenge WHERE email IN (?,?)",EMAIL,OTHER);
+        for(String email:java.util.List.of(EMAIL,OTHER))
+            jdbc.update("DELETE FROM signup_email_rate WHERE bucket='email:'||encode(sha256(?::bytea),'hex')",email);
+        var ips=new java.util.ArrayList<>(java.util.List.of("127.0.0.1","ip","ip2","same-ip","new-ip"));
+        for(int i=0;i<4;i++) ips.add("different-ip-"+i);
+        for(String ip:ips) jdbc.update("DELETE FROM signup_email_rate WHERE bucket='ip:'||encode(sha256(?::bytea),'hex')",ip);
         now.set(Instant.parse("2026-11-29T06:00:00Z"));
         when(clock.instant()).thenAnswer(i->now.get());
         doAnswer(i->{code.set(i.getArgument(1));return i.callRealMethod();}).when(mail).send(anyString(),anyString());
@@ -85,13 +89,20 @@ class SignupVerificationPostgresTest {
     }
 
     @Test void actualSmtpMessageContainsSignupCodeAndNoPassword() {
-        var mailpit=RestClient.create("http://127.0.0.1:18025");
-        mailpit.delete().uri("/api/v1/messages").retrieve().toBodilessEntity();
+        var mailpit=RestClient.create(System.getenv().getOrDefault("AIDLINK_TEST_MAILPIT_URL","http://127.0.0.1:18025"));
+        var before=mailpit.get().uri("/api/v1/messages?limit=100").retrieve().body(com.fasterxml.jackson.databind.JsonNode.class);
+        var known=new java.util.HashSet<String>();
+        before.path("messages").forEach(message->known.add(message.path("ID").asText()));
         signup.request(EMAIL,"127.0.0.1");
-        var list=mailpit.get().uri("/api/v1/messages").retrieve().body(com.fasterxml.jackson.databind.JsonNode.class);
-        assertThat(list.path("messages").size()).isEqualTo(1);
+        var list=mailpit.get().uri("/api/v1/messages?limit=100").retrieve().body(com.fasterxml.jackson.databind.JsonNode.class);
+        var arrivals=new java.util.ArrayList<String>();
+        list.path("messages").forEach(message->{
+            if(!known.contains(message.path("ID").asText()) && EMAIL.equals(message.path("To").path(0).path("Address").asText()))
+                arrivals.add(message.path("ID").asText());
+        });
+        assertThat(arrivals).hasSize(1);
         assertThat(code.get()).matches("[0-9]{6}");
-        String id=list.path("messages").get(0).path("ID").asText();
+        String id=arrivals.getFirst();
         var message=mailpit.get().uri("/api/v1/message/"+id).retrieve().body(com.fasterxml.jackson.databind.JsonNode.class);
         assertThat(message.path("Text").asText()).contains(code.get(),"15분").doesNotContain("safe-password");
         assertThat(message.path("Subject").asText()).contains("회원가입");
@@ -185,7 +196,7 @@ class SignupVerificationPostgresTest {
     @Test void confirmedProofCannotBeUsedAsMailCodeOrAcrossPurpose() {
         String proof=proof();
         invalid(()->signup.confirm(EMAIL,proof));
-        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM email_verification_token",Integer.class)).isZero();
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM email_verification_token WHERE user_id IN (SELECT id FROM app_user WHERE email IN (?,?))",Integer.class,EMAIL,OTHER)).isZero();
         signup.register(EMAIL,"safe-password",proof);
     }
 

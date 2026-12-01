@@ -46,5 +46,9 @@ springBoot {
 
 tasks.withType<Test> {
     useJUnitPlatform()
+    // Cached application contexts otherwise keep schedulers and DB pools alive
+    // against the same database while the next integration suite is running.
+    systemProperty("spring.test.context.cache.maxSize", "1")
+    testLogging.exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
 }
 
