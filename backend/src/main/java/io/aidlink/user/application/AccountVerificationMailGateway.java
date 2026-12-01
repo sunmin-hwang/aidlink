@@ -79,4 +79,30 @@ public class AccountVerificationMailGateway {
             throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "재설정 메일의 발송 결과를 확인하지 못했습니다.");
         }
     }
+
+    public void sendEmailChangeCode(String email, String code) {
+        sendAccountMessage(email,"[AIDLINK] 이메일 변경 인증",
+                "새 이메일을 확인하려면 AIDLINK 이메일 변경 화면에 아래 6자리 인증번호를 입력해 주세요.\n\n"+code
+                +"\n\n최대 10분 동안 한 번만 사용할 수 있습니다. 현재 비밀번호 확인 후 15분이 지나면 다시 시작해 주세요. 요청하지 않았다면 무시해 주세요.",
+                "email-change/"+java.util.UUID.randomUUID());
+    }
+
+    public void sendEmailChangedNotice(String email,String newEmail,java.util.UUID id) {
+        sendAccountMessage(email,"[AIDLINK] 로그인 이메일 변경 안내",
+                "AIDLINK 계정의 로그인 이메일이 아래 주소로 변경되었습니다.\n\n"+newEmail
+                +"\n\n기존 로그인 세션은 모두 종료되었습니다. 본인이 변경하지 않았다면 새 주소로의 접근을 확인하고 계정 보안을 점검해 주세요.",
+                "email-change-notice/"+id);
+    }
+
+    private void sendAccountMessage(String email,String subject,String text,String key) {
+        requireReady(email);
+        try {
+            var helper=new MimeMessageHelper(sender.createMimeMessage(),false,StandardCharsets.UTF_8.name());
+            helper.setFrom(from); helper.setTo(email); helper.setSubject(subject); helper.setText(text);
+            helper.getMimeMessage().setHeader("Resend-Idempotency-Key",key);
+            sender.send(helper.getMimeMessage());
+        } catch(jakarta.mail.MessagingException | MailException exception) {
+            throw new ResponseStatusException(HttpStatus.BAD_GATEWAY,"메일 발송 결과를 확인하지 못했습니다. 잠시 후 다시 시도해 주세요.");
+        }
+    }
 }
