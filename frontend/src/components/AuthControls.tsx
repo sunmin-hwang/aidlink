@@ -10,9 +10,19 @@ export function AuthControls() {
   const [session, setSession] = useState<Session | null>(null);
 
   useEffect(() => {
+    let stale = false;
+    const clearSession = () => {
+      stale = true;
+      setSession({ authenticated: false, email: "", roles: [] });
+    };
+    window.addEventListener("aidlink:session-ended", clearSession);
     apiFetch<Session>("/api/v1/auth/me")
-      .then(setSession)
-      .catch(() => setSession({ authenticated: false, email: "", roles: [] }));
+      .then(value => { if (!stale) setSession(value); })
+      .catch(() => { if (!stale) clearSession(); });
+    return () => {
+      stale = true;
+      window.removeEventListener("aidlink:session-ended", clearSession);
+    };
   }, []);
 
   async function logout() {

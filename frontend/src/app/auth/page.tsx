@@ -269,6 +269,7 @@ export default function AuthPage() {
             </button>
           </form>
           {isLogin && <p><Link className="mode-toggle" href="/auth/forgot-password">비밀번호 찾기</Link></p>}
+          <p><Link className="mode-toggle" href="/auth/recover">탈퇴 취소 및 복구</Link></p>
           <div className="auth-mode-row">
             <span>{isLogin ? "AIDLINK가 처음인가요?" : "이미 계정이 있나요?"}</span>
             <button className="mode-toggle" disabled={loading} type="button" onClick={changeMode}>

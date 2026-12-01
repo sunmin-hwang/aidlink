@@ -2902,3 +2902,6 @@ select:focus {
 .email-change-panel input { min-width: 0; width: 100%; }
 .email-change-panel p, .email-change-panel strong { overflow-wrap: anywhere; }
 .email-change-panel .page-heading h1 { font-size: clamp(1.8rem, 5vw, 2.8rem); }
+.withdrawal-notes { padding-left: 1.4rem; line-height: 1.8; }
+.consent-row { display: flex; align-items: flex-start; gap: .6rem; line-height: 1.6; }
+.email-change-panel .consent-row input, .recovery-shell .consent-row input { width: 1.1rem; min-width: 1.1rem; margin-top: .25rem; }

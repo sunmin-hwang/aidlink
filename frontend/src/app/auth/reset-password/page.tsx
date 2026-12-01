@@ -58,6 +58,7 @@ export default function ResetPasswordPage() {
       </form>}
       {!done && hasToken === false && <p role="alert">재설정 링크가 없거나 올바르지 않습니다. 메일의 링크를 다시 열거나 새 링크를 요청해 주세요.</p>}
       {!done && <p><Link href="/auth/forgot-password" className="mode-toggle">재설정 링크 다시 요청</Link></p>}
+      {done && <p>탈퇴를 요청한 계정은 자동 복구되지 않습니다. <Link href="/auth/recover">탈퇴 취소 및 복구</Link>에서 별도로 복구해 주세요.</p>}
       <p><Link href="/auth" className="mode-toggle">{done ? "로그인하러 가기" : "로그인으로 돌아가기"}</Link></p>
     </section>
   </div></main>;

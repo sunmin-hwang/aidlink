@@ -105,6 +105,7 @@ export default function ProfilePage() {
       {authenticated && <section className="form-section" aria-label="계정 설정">
         <div className="section-heading"><div><h2>계정 설정</h2><p>이메일 인증을 거쳐 로그인 주소를 변경할 수 있습니다.</p></div></div>
         <Link className="secondary-link" href="/profile/email">로그인 이메일 변경 →</Link>
+        <p><Link className="secondary-link" href="/profile/withdraw">회원탈퇴</Link></p>
       </section>}
 
       <form className="profile-form" onSubmit={submit}>
