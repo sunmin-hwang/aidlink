@@ -2892,3 +2892,9 @@ select:focus {
   .auth-card .auth-code-input { font-size: 1.35rem; letter-spacing: .24em; }
   .auth-card .auth-confirm { min-width: 58px; }
 }
+/* Account recovery shares the login card and retains space on narrow screens. */
+.recovery-shell { display: flex; justify-content: center; padding-block: 3rem; }
+.recovery-shell .auth-card { width: 100%; max-width: 480px; min-width: 0; }
+.recovery-shell .auth-card > p { margin-block: 1rem; line-height: 1.7; overflow-wrap: anywhere; }
+.recovery-shell form { display: grid; gap: 0.8rem; }
+.recovery-shell input { min-width: 0; width: 100%; }

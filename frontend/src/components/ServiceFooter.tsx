@@ -6,7 +6,7 @@ import { usePathname } from "next/navigation";
 export function ServiceFooter() {
   const pathname = usePathname();
 
-  if (pathname === "/auth") {
+  if (pathname === "/auth" || pathname.startsWith("/auth/")) {
     return null;
   }
 

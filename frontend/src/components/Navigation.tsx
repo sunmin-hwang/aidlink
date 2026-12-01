@@ -8,7 +8,7 @@ export function Navigation() {
   const pathname = usePathname();
   const isActive = (href: string) => pathname === href || pathname.startsWith(`${href}/`);
 
-  if (pathname === "/auth") {
+  if (pathname === "/auth" || pathname.startsWith("/auth/")) {
     return (
       <header className="auth-site-header">
         <nav className="auth-nav shell" aria-label="인증 화면">
