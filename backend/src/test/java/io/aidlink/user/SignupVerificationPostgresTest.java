@@ -44,7 +44,7 @@ class SignupVerificationPostgresTest {
     @Autowired org.springframework.security.crypto.password.PasswordEncoder passwords;
     @Autowired MockMvc mvc;
     @MockitoSpyBean AccountVerificationMailGateway mail;
-    @MockitoBean Clock clock;
+    @MockitoSpyBean Clock clock;
     private final AtomicReference<Instant> now=new AtomicReference<>();
     private final AtomicReference<String> code=new AtomicReference<>();
 

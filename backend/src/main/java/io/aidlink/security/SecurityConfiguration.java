@@ -35,13 +35,21 @@ public class SecurityConfiguration {
     ) {
         DaoAuthenticationProvider provider = new DaoAuthenticationProvider(userDetailsService);
         provider.setPasswordEncoder(passwordEncoder);
+        // Check withdrawal/disabled state after password comparison, avoiding a fast status oracle.
+        provider.setPreAuthenticationChecks(user -> { });
+        provider.setPostAuthenticationChecks(user -> {
+            if(!user.isEnabled() || !user.isAccountNonLocked() || !user.isAccountNonExpired()
+                    || !user.isCredentialsNonExpired())
+                throw new org.springframework.security.authentication.DisabledException("Account unavailable");
+        });
         return new ProviderManager(provider);
     }
 
     @Bean
     @ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)
     SecurityFilterChain securityFilterChain(HttpSecurity http, ObjectMapper objectMapper,
-            org.springframework.beans.factory.ObjectProvider<SessionVersionService> versions)
+            org.springframework.beans.factory.ObjectProvider<SessionVersionService> versions,
+            org.springframework.beans.factory.ObjectProvider<io.aidlink.user.application.AccountLifecycleService> lifecycle)
             throws Exception {
         CookieCsrfTokenRepository csrfRepository = CookieCsrfTokenRepository.withHttpOnlyFalse();
         csrfRepository.setCookiePath("/");
@@ -78,6 +86,9 @@ public class SecurityConfiguration {
                         .logoutSuccessHandler((request, response, authentication) ->
                                 response.setStatus(HttpServletResponse.SC_NO_CONTENT)));
         var versionService = versions.getIfAvailable();
+        var accountLifecycle=lifecycle.getIfAvailable();
+        if(accountLifecycle!=null) http.addFilterBefore(new AccountLifecycleAvailabilityFilter(accountLifecycle),
+                org.springframework.security.web.context.SecurityContextHolderFilter.class);
         if (versionService != null) http.addFilterAfter(new SessionVersionFilter(versionService),
                 org.springframework.security.web.context.SecurityContextHolderFilter.class);
         return http.build();

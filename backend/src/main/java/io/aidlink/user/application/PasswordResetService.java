@@ -82,7 +82,7 @@ public class PasswordResetService {
         if (jobs.isEmpty()) return;
         Instant now = clock.instant();
         if (!now.isBefore(((Timestamp) jobs.getFirst().get("requested_at")).toInstant().plusSeconds(900))) return;
-        var users = jdbc.queryForList("SELECT id FROM app_user WHERE lower(email)=? FOR UPDATE", email);
+        var users = jdbc.queryForList("SELECT id FROM app_user WHERE lower(email)=? AND (account_status='ACTIVE' OR deletion_due_at>?) FOR UPDATE", email,ts(now));
         if (users.isEmpty()) return;
         byte[] bytes = new byte[32];
         random.nextBytes(bytes);
@@ -113,7 +113,7 @@ public class PasswordResetService {
         String email = emails.getFirst();
         lock(email);
         // Same lock order as delivery. Re-read token after the lock to reject resend/concurrent consumption.
-        var users = jdbc.queryForList("SELECT id FROM app_user WHERE lower(email)=? FOR UPDATE", email);
+        var users = jdbc.queryForList("SELECT id FROM app_user WHERE lower(email)=? AND (account_status='ACTIVE' OR deletion_due_at>?) FOR UPDATE", email,ts(clock.instant()));
         if (users.isEmpty()) throw invalid();
         long id = ((Number) users.getFirst().get("id")).longValue();
         var valid = jdbc.queryForList("SELECT user_id FROM password_reset_token WHERE email=? AND token_hash=? AND expires_at>?",

@@ -109,7 +109,7 @@ public class BriefingDeliveryService {
         Object[] row=rows.getFirst();
         var user=users.findById((Long)row[0]).orElseThrow();
         try {
-            if(!user.isEmailVerified() || !user.getEmail().equalsIgnoreCase((String)row[2])) throw error(HttpStatus.CONFLICT,"수신 주소가 변경되었거나 확인되지 않았습니다.");
+            if(!user.isActive() || !user.isEmailVerified() || !user.getEmail().equalsIgnoreCase((String)row[2])) throw error(HttpStatus.CONFLICT,"수신 주소가 변경되었거나 확인되지 않았습니다.");
             var report=briefings.get(user.getEmail(),(UUID)row[1]);
             mail.requireReady(user.getEmail());
             jdbc.update("UPDATE personal_briefing_email_delivery SET status='SENDING',attempt_count=1,started_at=CURRENT_TIMESTAMP WHERE id=?",id);

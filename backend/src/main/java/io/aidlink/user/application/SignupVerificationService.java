@@ -29,15 +29,17 @@ public class SignupVerificationService {
     private final PasswordEncoder passwords;
     private final AccountVerificationMailGateway mail;
     private final Clock clock;
+    private final AccountLifecycleService lifecycle;
     private final SecureRandom random = new SecureRandom();
 
     public SignupVerificationService(JdbcTemplate jdbc, AppUserJpaRepository users,
-            PasswordEncoder passwords, AccountVerificationMailGateway mail, Clock clock) {
+            PasswordEncoder passwords, AccountVerificationMailGateway mail, Clock clock,AccountLifecycleService lifecycle) {
         this.jdbc = jdbc;
         this.users = users;
         this.passwords = passwords;
         this.mail = mail;
         this.clock = clock;
+        this.lifecycle=lifecycle;
     }
 
     public static String normalize(String email) {
@@ -53,7 +55,8 @@ public class SignupVerificationService {
         rate("ip:" + hash(remoteAddress), now, 10, false);
         rate("email:" + hash(email), now, 5, true);
         lock(email);
-        if (users.existsByEmailIgnoreCase(email)) throw duplicate();
+        lifecycle.purgeExpiredAddress(email);
+        // Existing active/withdrawn addresses receive the same possession challenge, never account state.
         String code = String.format(Locale.ROOT, "%06d", random.nextInt(1_000_000));
         jdbc.update("""
                 INSERT INTO signup_email_challenge(email,code_hash,proof_hash,expires_at,attempts,updated_at)
@@ -97,7 +100,13 @@ public class SignupVerificationService {
         int consumed = jdbc.update("DELETE FROM signup_email_challenge WHERE email=? AND proof_hash=? AND expires_at>?",
                 email, hash(proof), timestamp(now));
         if (consumed != 1) throw invalid();
-        if (users.existsByEmailIgnoreCase(email)) throw duplicate();
+        lifecycle.purgeExpiredAddress(email);
+        var existing=jdbc.queryForList("SELECT account_status FROM app_user WHERE lower(email)=?",email);
+        if(!existing.isEmpty()) {
+            if("WITHDRAWN".equals(existing.getFirst().get("account_status")))
+                throw new ResponseStatusException(HttpStatus.CONFLICT,"이메일 확인을 마쳤습니다. 탈퇴 취소 및 복구 화면에서 본인 확인 후 복구해 주세요.");
+            throw duplicate();
+        }
         var user = new AppUserEntity(email, passwords.encode(rawPassword), "ROLE_USER", now);
         user.markEmailVerified(now);
         users.saveAndFlush(user);

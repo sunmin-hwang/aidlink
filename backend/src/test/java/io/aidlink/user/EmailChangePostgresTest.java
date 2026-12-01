@@ -54,7 +54,7 @@ class EmailChangePostgresTest {
     @Autowired MockMvc mvc;
     @Autowired ObjectMapper mapper;
     @MockitoSpyBean AccountVerificationMailGateway mail;
-    @MockitoBean Clock clock;
+    @MockitoSpyBean Clock clock;
     @MockitoBean(name="taskScheduler") TaskScheduler scheduler; // No background work against the shared local DB.
     @Value("${AIDLINK_TEST_MAILPIT_URL:http://127.0.0.1:18025}") String mailpitUrl;
     final AtomicReference<Instant> now=new AtomicReference<>();

@@ -48,7 +48,7 @@ class PasswordResetPostgresTest {
     @Autowired io.aidlink.user.infrastructure.jpa.AppUserJpaRepository users;
     @Autowired org.springframework.transaction.PlatformTransactionManager transactionManager;
     @MockitoSpyBean AccountVerificationMailGateway mail;
-    @MockitoBean Clock clock;
+    @MockitoSpyBean Clock clock;
     final AtomicReference<Instant> now = new AtomicReference<>();
     final AtomicReference<String> link = new AtomicReference<>();
 

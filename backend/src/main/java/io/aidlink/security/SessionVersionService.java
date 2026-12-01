@@ -13,7 +13,7 @@ public class SessionVersionService {
     public boolean current(Object principal) {
         if (!(principal instanceof VersionedUser user)) return false;
         return Boolean.TRUE.equals(jdbc.queryForObject(
-                "SELECT EXISTS(SELECT 1 FROM app_user WHERE id=? AND credential_version=?)",
+                "SELECT EXISTS(SELECT 1 FROM app_user WHERE id=? AND credential_version=? AND account_status='ACTIVE')",
                 Boolean.class, user.userId(), user.credentialVersion()));
     }
 }

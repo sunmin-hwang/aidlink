@@ -39,6 +39,7 @@ jobs:
       AIDLINK_SIGNUP_DB_TEST: "true"
       AIDLINK_RESET_DB_TEST: "true"
       AIDLINK_EMAIL_CHANGE_DB_TEST: "true"
+      AIDLINK_LIFECYCLE_DB_TEST: "true"
       AIDLINK_DB_URL: jdbc:postgresql://localhost:5432/aidlink
       AIDLINK_DB_USERNAME: aidlink
       AIDLINK_DB_PASSWORD: aidlink_ci

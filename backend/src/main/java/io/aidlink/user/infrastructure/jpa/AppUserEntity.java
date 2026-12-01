@@ -33,6 +33,11 @@ public class AppUserEntity {
 
     public long getCredentialVersion() { return credentialVersion; }
 
+    @Column(name="account_status",nullable=false,length=20)
+    private String accountStatus="ACTIVE";
+
+    public boolean isActive() { return "ACTIVE".equals(accountStatus); }
+
     @Column(name = "email_verified_at")
     private Instant emailVerifiedAt;
 

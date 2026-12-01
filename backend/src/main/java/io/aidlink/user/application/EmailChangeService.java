@@ -121,7 +121,7 @@ public class EmailChangeService {
     }
 
     private Map<String,Object> lockedUser(Caller caller) {
-        var rows=jdbc.queryForList("SELECT id,email,password_hash,credential_version FROM app_user WHERE id=? FOR UPDATE",caller.userId());
+        var rows=jdbc.queryForList("SELECT id,email,password_hash,credential_version FROM app_user WHERE id=? AND account_status='ACTIVE' FOR UPDATE",caller.userId());
         if(rows.isEmpty() || ((Number)rows.getFirst().get("credential_version")).longValue()!=caller.version())
             throw error(HttpStatus.UNAUTHORIZED,"로그인 정보가 만료되었습니다. 다시 로그인해 주세요.");
         return rows.getFirst();

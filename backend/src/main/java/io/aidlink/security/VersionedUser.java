@@ -9,7 +9,10 @@ public final class VersionedUser extends User {
     private final long credentialVersion;
 
     public VersionedUser(long userId, String email, String password, String role, long credentialVersion) {
-        super(email, password, AuthorityUtils.createAuthorityList(role));
+        this(userId,email,password,role,credentialVersion,true);
+    }
+    public VersionedUser(long userId,String email,String password,String role,long credentialVersion,boolean enabled) {
+        super(email,password,enabled,true,true,true,AuthorityUtils.createAuthorityList(role));
         this.userId = userId;
         this.credentialVersion = credentialVersion;
     }
