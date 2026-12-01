@@ -65,9 +65,7 @@ public class UserAccountService implements UserAccountOperations {
     public UserDetails loadUserByUsername(String username) throws UsernameNotFoundException {
         AppUserEntity user = userRepository.findByEmailIgnoreCase(username)
                 .orElseThrow(() -> new UsernameNotFoundException("User not found"));
-        return User.withUsername(user.getEmail())
-                .password(user.getPasswordHash())
-                .authorities(user.getRole())
-                .build();
+        return new io.aidlink.security.VersionedUser(user.getId(), user.getEmail(),
+                user.getPasswordHash(), user.getRole(), user.getCredentialVersion());
     }
 }

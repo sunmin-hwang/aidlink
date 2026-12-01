@@ -63,4 +63,20 @@ public class AccountVerificationMailGateway {
                     "인증 메일의 발송 결과를 확인하지 못했습니다. 1분 뒤 새 코드를 요청해 주세요.");
         }
     }
+
+    public void sendPasswordReset(String email, String link) {
+        requireReady(email);
+        try {
+            var helper = new MimeMessageHelper(sender.createMimeMessage(), false, StandardCharsets.UTF_8.name());
+            helper.setFrom(from);
+            helper.setTo(email);
+            helper.setSubject("[AIDLINK] 비밀번호 재설정");
+            helper.getMimeMessage().setHeader("Resend-Idempotency-Key", "password-reset/" + java.util.UUID.randomUUID());
+            helper.setText("아래 링크에서 새 비밀번호를 설정해 주세요. 15분 동안 한 번만 사용할 수 있습니다.\n\n"
+                    + link + "\n\n완료하면 기존 로그인 세션이 모두 종료됩니다. 요청하지 않았다면 무시해 주세요.");
+            sender.send(helper.getMimeMessage());
+        } catch (jakarta.mail.MessagingException | MailException exception) {
+            throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "재설정 메일의 발송 결과를 확인하지 못했습니다.");
+        }
+    }
 }

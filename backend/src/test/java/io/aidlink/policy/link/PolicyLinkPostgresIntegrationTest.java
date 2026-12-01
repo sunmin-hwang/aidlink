@@ -46,12 +46,12 @@ class PolicyLinkPostgresIntegrationTest {
     void reviewRequiresAdminCsrfFreshMatchAndEvidenceThenSurvivesCollection() throws Exception {
         String endpoint = "/api/v1/admin/policies/links/" + id;
         mvc.perform(get("/api/v1/admin/policies/links")).andExpect(status().isUnauthorized());
-        mvc.perform(get("/api/v1/admin/policies/links").with(user("member").roles("USER"))).andExpect(status().isForbidden());
-        mvc.perform(post(endpoint + "/check").with(user("reviewer").roles("ADMIN")).contentType("application/json").content("{\"url\":\"" + URL + "\"}"))
+        mvc.perform(get("/api/v1/admin/policies/links").with(io.aidlink.security.PostgresTestUsers.user(jdbc,"member","USER"))).andExpect(status().isForbidden());
+        mvc.perform(post(endpoint + "/check").with(io.aidlink.security.PostgresTestUsers.user(jdbc,"reviewer","ADMIN")).contentType("application/json").content("{\"url\":\"" + URL + "\"}"))
                 .andExpect(status().isForbidden());
-        mvc.perform(post(endpoint + "/check").with(user("reviewer").roles("ADMIN")).with(csrf()).contentType("application/json").content("{\"url\":\"" + URL + "\"}"))
+        mvc.perform(post(endpoint + "/check").with(io.aidlink.security.PostgresTestUsers.user(jdbc,"reviewer","ADMIN")).with(csrf()).contentType("application/json").content("{\"url\":\"" + URL + "\"}"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("CONTENT_MATCH")).andExpect(jsonPath("$.verifiedSourceUrl").isEmpty());
-        mvc.perform(put(endpoint + "/approve").with(user("reviewer").roles("ADMIN")).with(csrf()).contentType("application/json")
+        mvc.perform(put(endpoint + "/approve").with(io.aidlink.security.PostgresTestUsers.user(jdbc,"reviewer","ADMIN")).with(csrf()).contentType("application/json")
                         .content("{\"url\":\"" + URL + "\",\"evidence\":\"제공기관과 정책명, 청년 지원 대상 및 방문 신청 절차의 본문 일치를 확인했습니다.\"}"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.verifiedSourceUrl").value(URL)).andExpect(jsonPath("$.reviewedBy").value("reviewer"));
         PolicyEntity collected = policies.findById(id).orElseThrow();

@@ -89,11 +89,11 @@ class BriefingMailPostgresIntegrationTest {
         verifyOwner();
         assertThatThrownBy(()->deliveries.schedule(OWNER,reportId,UUID.randomUUID(),null,false)).isInstanceOf(ResponseStatusException.class);
         assertThatThrownBy(()->deliveries.schedule(OTHER,reportId,UUID.randomUUID(),null,true)).isInstanceOf(ResponseStatusException.class);
-        mvc.perform(post("/api/v1/me/briefings/"+reportId+"/deliveries").with(user(OWNER)).contentType("application/json")
+        mvc.perform(post("/api/v1/me/briefings/"+reportId+"/deliveries").with(io.aidlink.security.PostgresTestUsers.user(jdbc,OWNER,"USER")).contentType("application/json")
                 .content("{\"requestId\":\""+UUID.randomUUID()+"\",\"consent\":true}"))
                 .andExpect(status().isForbidden());
         briefings.setAccess(ownerId,false,"test-admin");
-        mvc.perform(get("/api/v1/me/briefing-email").with(user(OWNER))).andExpect(status().isForbidden());
+        mvc.perform(get("/api/v1/me/briefing-email").with(io.aidlink.security.PostgresTestUsers.user(jdbc,OWNER,"USER"))).andExpect(status().isForbidden());
     }
 
     @Test void immediateSendUsesIdempotencyAndConcurrentWorkersOnlyClaimOnce() throws Exception {

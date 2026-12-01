@@ -144,9 +144,9 @@ class PolicyPeriodPostgresIntegrationTest {
         String path="/api/v1/admin/policies/periods/"+id+"/verify";
         String body=mapper.writeValueAsString(new io.aidlink.interfaces.api.AdminPolicyPeriodController.Review(REVIEW,URL,EVIDENCE,API));
         mvc.perform(get("/api/v1/admin/policies/periods/backfill/preview")).andExpect(status().isUnauthorized());
-        mvc.perform(put(path).with(user("member").roles("USER")).with(csrf()).contentType("application/json").content(body)).andExpect(status().isForbidden());
-        mvc.perform(put(path).with(user("admin").roles("ADMIN")).contentType("application/json").content(body)).andExpect(status().isForbidden());
-        mvc.perform(put(path).with(user("admin").roles("ADMIN")).with(csrf()).contentType("application/json").content(body)).andExpect(status().isOk());
+        mvc.perform(put(path).with(io.aidlink.security.PostgresTestUsers.user(jdbc,"member","USER")).with(csrf()).contentType("application/json").content(body)).andExpect(status().isForbidden());
+        mvc.perform(put(path).with(io.aidlink.security.PostgresTestUsers.user(jdbc,"admin","ADMIN")).contentType("application/json").content(body)).andExpect(status().isForbidden());
+        mvc.perform(put(path).with(io.aidlink.security.PostgresTestUsers.user(jdbc,"admin","ADMIN")).with(csrf()).contentType("application/json").content(body)).andExpect(status().isOk());
         assertThatThrownBy(()->service.verify(id,REVIEW,URL,EVIDENCE,"stale","reviewer")).isInstanceOf(org.springframework.web.server.ResponseStatusException.class);
         assertThatThrownBy(()->service.verify(id,REVIEW,"https://unverified.or.kr",EVIDENCE,API,"reviewer")).isInstanceOf(IllegalArgumentException.class);
     }
@@ -157,7 +157,7 @@ class PolicyPeriodPostgresIntegrationTest {
                 new io.aidlink.user.infrastructure.jpa.AppUserEntity(email,"unused-test-hash","ROLE_USER",Instant.now())));
         var expired=policies.saveAndFlush(entity("BOOKMARK-EXPIRED","신청기한: 2000.10.07~2000.10.20"));
         bookmarks.add(account.getEmail(),expired.getId());
-        mvc.perform(get("/api/v1/me/bookmarks").with(user(email).roles("USER")).param("page","999"))
+        mvc.perform(get("/api/v1/me/bookmarks").with(io.aidlink.security.PostgresTestUsers.user(jdbc,email,"USER")).param("page","999"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.totalElements").value(1))
                 .andExpect(jsonPath("$.content[0].lifecycleStatus").value("EXPIRED"))
                 .andExpect(jsonPath("$.content[0].applicationEnd").value("2000-10-20"));

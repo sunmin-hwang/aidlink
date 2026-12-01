@@ -12,6 +12,7 @@ import java.util.Objects;
 
 @Entity
 @Table(name = "app_user")
+@org.hibernate.annotations.DynamicUpdate
 public class AppUserEntity {
 
     @Id
@@ -26,6 +27,11 @@ public class AppUserEntity {
 
     @Column(nullable = false, length = 30)
     private String role;
+
+    @Column(name = "credential_version", nullable = false)
+    private long credentialVersion;
+
+    public long getCredentialVersion() { return credentialVersion; }
 
     @Column(name = "email_verified_at")
     private Instant emailVerifiedAt;

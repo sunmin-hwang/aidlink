@@ -40,7 +40,8 @@ public class SecurityConfiguration {
 
     @Bean
     @ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)
-    SecurityFilterChain securityFilterChain(HttpSecurity http, ObjectMapper objectMapper)
+    SecurityFilterChain securityFilterChain(HttpSecurity http, ObjectMapper objectMapper,
+            org.springframework.beans.factory.ObjectProvider<SessionVersionService> versions)
             throws Exception {
         CookieCsrfTokenRepository csrfRepository = CookieCsrfTokenRepository.withHttpOnlyFalse();
         csrfRepository.setCookiePath("/");
@@ -76,6 +77,9 @@ public class SecurityConfiguration {
                         .invalidateHttpSession(true)
                         .logoutSuccessHandler((request, response, authentication) ->
                                 response.setStatus(HttpServletResponse.SC_NO_CONTENT)));
+        var versionService = versions.getIfAvailable();
+        if (versionService != null) http.addFilterAfter(new SessionVersionFilter(versionService),
+                org.springframework.security.web.context.SecurityContextHolderFilter.class);
         return http.build();
     }
 

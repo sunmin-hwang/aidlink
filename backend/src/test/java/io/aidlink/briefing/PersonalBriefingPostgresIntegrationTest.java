@@ -51,19 +51,19 @@ class PersonalBriefingPostgresIntegrationTest {
     @Test void freeAnonymousAndAdminBoundaries() throws Exception {
         mvc.perform(get("/api/v1/policies/search")).andExpect(status().isOk());
         mvc.perform(get("/api/v1/me/briefings")).andExpect(status().isUnauthorized());
-        mvc.perform(post("/api/v1/me/briefings").with(user(OWNER)).with(csrf())).andExpect(status().isForbidden());
-        mvc.perform(get("/api/v1/me/briefing-access").with(user(OWNER)))
+        mvc.perform(post("/api/v1/me/briefings").with(io.aidlink.security.PostgresTestUsers.user(jdbc,OWNER,"USER")).with(csrf())).andExpect(status().isForbidden());
+        mvc.perform(get("/api/v1/me/briefing-access").with(io.aidlink.security.PostgresTestUsers.user(jdbc,OWNER,"USER")))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.enabled").value(false));
-        mvc.perform(put("/api/v1/admin/briefing-access/"+ownerId).with(user(OWNER)).with(csrf())
+        mvc.perform(put("/api/v1/admin/briefing-access/"+ownerId).with(io.aidlink.security.PostgresTestUsers.user(jdbc,OWNER,"USER")).with(csrf())
                 .contentType("application/json").content("{\"enabled\":true}"))
                 .andExpect(status().isForbidden());
-        mvc.perform(put("/api/v1/admin/briefing-access/"+ownerId).with(user("admin").roles("ADMIN")).with(csrf())
+        mvc.perform(put("/api/v1/admin/briefing-access/"+ownerId).with(io.aidlink.security.PostgresTestUsers.user(jdbc,"admin","ADMIN")).with(csrf())
                 .contentType("application/json").content("{}"))
                 .andExpect(status().isBadRequest());
-        mvc.perform(put("/api/v1/admin/briefing-access/"+ownerId).with(user("admin").roles("ADMIN")).with(csrf())
+        mvc.perform(put("/api/v1/admin/briefing-access/"+ownerId).with(io.aidlink.security.PostgresTestUsers.user(jdbc,"admin","ADMIN")).with(csrf())
                 .contentType("application/json").content("{\"enabled\":true}"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.source").value("TEST_GRANT"));
-        mvc.perform(post("/api/v1/me/briefings").with(user(OWNER))).andExpect(status().isForbidden());
+        mvc.perform(post("/api/v1/me/briefings").with(io.aidlink.security.PostgresTestUsers.user(jdbc,OWNER,"USER"))).andExpect(status().isForbidden());
     }
 
     @Test void ownerSnapshotPersistsAndOtherSubscriberCannotReadIt() throws Exception {
@@ -74,9 +74,9 @@ class PersonalBriefingPostgresIntegrationTest {
         profiles.update(OWNER, UserProfileService.emptyProfile());
         assertThat(service.get(OWNER,report.id())).isEqualTo(report);
         assertThat(jdbc.queryForObject("SELECT profile_snapshot->>'regionCode' FROM personal_briefing WHERE id=?",String.class,report.id())).isEqualTo("SEOUL");
-        mvc.perform(get("/api/v1/me/briefings/"+report.id()).with(user(OWNER)))
+        mvc.perform(get("/api/v1/me/briefings/"+report.id()).with(io.aidlink.security.PostgresTestUsers.user(jdbc,OWNER,"USER")))
                 .andExpect(status().isOk()).andExpect(header().string("Cache-Control","no-store"));
-        var pdf = mvc.perform(get("/api/v1/me/briefings/"+report.id()+"/pdf").with(user(OWNER)))
+        var pdf = mvc.perform(get("/api/v1/me/briefings/"+report.id()+"/pdf").with(io.aidlink.security.PostgresTestUsers.user(jdbc,OWNER,"USER")))
                 .andExpect(status().isOk()).andExpect(content().contentType("application/pdf"))
                 .andExpect(header().string("Cache-Control","no-store"))
                 .andReturn().getResponse().getContentAsByteArray();
@@ -84,9 +84,9 @@ class PersonalBriefingPostgresIntegrationTest {
             assertThat(new org.apache.pdfbox.text.PDFTextStripper().getText(document)).contains("맞춤 정책 브리핑",report.content().items().getFirst().name());
         }
         service.setAccess(users.findByEmailIgnoreCase(OTHER).orElseThrow().getId(),true,"admin");
-        mvc.perform(get("/api/v1/me/briefings/"+report.id()).with(user(OTHER))).andExpect(status().isNotFound());
-        mvc.perform(get("/api/v1/me/briefings/"+report.id()+"/pdf").with(user(OTHER))).andExpect(status().isNotFound());
-        mvc.perform(get("/api/v1/me/briefings/"+UUID.randomUUID()).with(user(OTHER))).andExpect(status().isNotFound());
+        mvc.perform(get("/api/v1/me/briefings/"+report.id()).with(io.aidlink.security.PostgresTestUsers.user(jdbc,OTHER,"USER"))).andExpect(status().isNotFound());
+        mvc.perform(get("/api/v1/me/briefings/"+report.id()+"/pdf").with(io.aidlink.security.PostgresTestUsers.user(jdbc,OTHER,"USER"))).andExpect(status().isNotFound());
+        mvc.perform(get("/api/v1/me/briefings/"+UUID.randomUUID()).with(io.aidlink.security.PostgresTestUsers.user(jdbc,OTHER,"USER"))).andExpect(status().isNotFound());
         assertThat(service.list(OTHER)).isEmpty();
     }
 
@@ -94,10 +94,10 @@ class PersonalBriefingPostgresIntegrationTest {
         service.setAccess(ownerId,true,"admin");
         var report=service.create(OWNER);
         service.setAccess(ownerId,false,"admin");
-        mvc.perform(get("/api/v1/me/briefings/"+report.id()).with(user(OWNER))).andExpect(status().isForbidden());
-        mvc.perform(get("/api/v1/me/briefings/"+report.id()+"/pdf").with(user(OWNER))).andExpect(status().isForbidden());
-        mvc.perform(get("/api/v1/me/briefings").with(user(OWNER))).andExpect(status().isForbidden());
-        mvc.perform(post("/api/v1/me/briefings").with(user(OWNER)).with(csrf())).andExpect(status().isForbidden());
+        mvc.perform(get("/api/v1/me/briefings/"+report.id()).with(io.aidlink.security.PostgresTestUsers.user(jdbc,OWNER,"USER"))).andExpect(status().isForbidden());
+        mvc.perform(get("/api/v1/me/briefings/"+report.id()+"/pdf").with(io.aidlink.security.PostgresTestUsers.user(jdbc,OWNER,"USER"))).andExpect(status().isForbidden());
+        mvc.perform(get("/api/v1/me/briefings").with(io.aidlink.security.PostgresTestUsers.user(jdbc,OWNER,"USER"))).andExpect(status().isForbidden());
+        mvc.perform(post("/api/v1/me/briefings").with(io.aidlink.security.PostgresTestUsers.user(jdbc,OWNER,"USER")).with(csrf())).andExpect(status().isForbidden());
         assertThat(jdbc.queryForObject("SELECT updated_by FROM briefing_test_access WHERE user_id=?",String.class,ownerId)).isEqualTo("admin");
     }
 
@@ -106,10 +106,10 @@ class PersonalBriefingPostgresIntegrationTest {
         entityManager.flush();
         jdbc.update("DELETE FROM user_profile WHERE user_id=?",ownerId);
         entityManager.clear();
-        mvc.perform(post("/api/v1/me/briefings").with(user(OWNER)).with(csrf()))
+        mvc.perform(post("/api/v1/me/briefings").with(io.aidlink.security.PostgresTestUsers.user(jdbc,OWNER,"USER")).with(csrf()))
                 .andExpect(status().isConflict()).andExpect(jsonPath("$.message").value("프로필을 저장한 뒤 브리핑을 생성해 주세요."));
         profiles.update(OWNER,UserProfileService.emptyProfile());
-        mvc.perform(post("/api/v1/me/briefings").with(user(OWNER)).with(csrf())).andExpect(status().isConflict());
+        mvc.perform(post("/api/v1/me/briefings").with(io.aidlink.security.PostgresTestUsers.user(jdbc,OWNER,"USER")).with(csrf())).andExpect(status().isConflict());
         assertThat(service.list(OWNER)).isEmpty();
     }
 
