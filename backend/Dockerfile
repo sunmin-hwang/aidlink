@@ -7,7 +7,9 @@ COPY src ./src
 RUN ./gradlew --no-daemon bootJar
 
 FROM eclipse-temurin:21-jre-jammy
+LABEL io.aidlink.account-lifecycle="1"
 RUN groupadd --system aidlink && useradd --system --gid aidlink aidlink
+RUN mkdir -p /app/private && chown aidlink:aidlink /app/private && chmod 700 /app/private
 WORKDIR /app
 COPY --from=build /workspace/build/libs/*.jar app.jar
 USER aidlink

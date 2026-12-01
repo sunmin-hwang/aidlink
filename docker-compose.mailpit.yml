@@ -6,7 +6,7 @@ services:
       AIDLINK_ACCOUNT_PUBLIC_BASE_URL: http://localhost:3000
       AIDLINK_ACCOUNT_MAIL_ENABLED: "true"
       AIDLINK_ACCOUNT_MAIL_FROM: noreply@aidlink.test
-      AIDLINK_ACCOUNT_MAIL_ALLOWED_RECIPIENTS: reset-review@example.test,email-change-review@example.test,email-change-new@example.test
+      AIDLINK_ACCOUNT_MAIL_ALLOWED_RECIPIENTS: reset-review@example.test,email-change-review@example.test,email-change-new@example.test,lifecycle-review@example.test
       AIDLINK_MAIL_ALLOW_ANY_RECIPIENT: "false"
       AIDLINK_SMTP_HOST: mailpit
       AIDLINK_SMTP_PORT: "1025"

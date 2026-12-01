@@ -34,6 +34,15 @@ compose config --quiet
 if ! compose up -d --no-build || ! check_ready; then
   echo 'Application readiness failed. Restoring previous images when available.' >&2
   if [[ "$had_previous" == true ]]; then
+    lifecycle_label='{{ index .Config.Labels "io.aidlink.account-lifecycle" }}'
+    new_lifecycle=$(docker image inspect --format "$lifecycle_label" "$backend" 2>/dev/null || true)
+    previous_backend=$(sed -n 's/^AIDLINK_BACKEND_IMAGE=//p' .env.images.previous)
+    previous_lifecycle=$(docker image inspect --format "$lifecycle_label" "$previous_backend" 2>/dev/null || true)
+    if [[ "$new_lifecycle" == 1 && "$previous_lifecycle" != 1 ]]; then
+      echo 'Unsafe pre-lifecycle rollback blocked. Backend stopped; retain DB and erasure ledger for repair.' >&2
+      compose stop backend || true
+      exit 1
+    fi
     cp .env.images.previous .env.images
     compose up -d --no-build
     check_ready || echo 'Rollback readiness also failed; inspect server logs.' >&2

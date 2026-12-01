@@ -77,6 +77,7 @@ services:
       AIDLINK_MAIL_ALLOW_ANY_RECIPIENT: ${AIDLINK_MAIL_ALLOW_ANY_RECIPIENT:-false}
       AIDLINK_MAIL_VERIFIED_SENDER_DOMAIN: ${AIDLINK_MAIL_VERIFIED_SENDER_DOMAIN:-}
       AIDLINK_ACCOUNT_MAIL_ENABLED: ${AIDLINK_ACCOUNT_MAIL_ENABLED:-false}
+      AIDLINK_ERASURE_LEDGER_PATH: /app/private/account-erasure.jsonl
       AIDLINK_ACCOUNT_PUBLIC_BASE_URL: ${AIDLINK_ACCOUNT_PUBLIC_BASE_URL:-http://localhost:3000}
       AIDLINK_ACCOUNT_MAIL_FROM: ${AIDLINK_ACCOUNT_MAIL_FROM:-}
       AIDLINK_ACCOUNT_MAIL_ALLOWED_RECIPIENTS: ${AIDLINK_ACCOUNT_MAIL_ALLOWED_RECIPIENTS:-}
@@ -88,6 +89,8 @@ services:
       AIDLINK_SMTP_STARTTLS: ${AIDLINK_SMTP_STARTTLS:-true}
     ports:
       - "127.0.0.1:8080:8080"
+    volumes:
+      - aidlink-account-erasure-ledger:/app/private
     depends_on:
       postgres:
         condition: service_healthy
@@ -194,6 +197,8 @@ services:
     restart: unless-stopped
 
 volumes:
+  aidlink-account-erasure-ledger:
+    name: aidlink-account-erasure-ledger
   aidlink-postgres-data:
     name: aidlink-postgres-data
   aidlink-prometheus-data:
