@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { cache } from "react";
 import { notFound } from "next/navigation";
 import { serverApiBaseUrl } from "../../../lib/api";
 import {
@@ -10,26 +11,21 @@ import {
   splitPolicyText,
   summarizePolicyText,
 } from "../../../lib/policy-display";
-import type { Policy, RuleNode } from "../../../lib/types";
+import type { RuleNode } from "../../../lib/types";
 import { BookmarkButton } from "../../../components/BookmarkButton";
 import { ApplicationPeriodDisplay } from "../../../components/ApplicationPeriodDisplay";
 import { policyLinks } from "../../../lib/policy-links";
+import { fetchPolicy } from "../../../lib/load-policy";
 
 export const dynamic = "force-dynamic";
 
 type Params = Promise<{ id: string }>;
 
-async function loadPolicy(id: string): Promise<Policy | null> {
-  try {
-    const response = await fetch(`${serverApiBaseUrl}/api/v1/policies/${id}`, { cache: "no-store" });
-    return response.ok ? ((await response.json()) as Policy) : null;
-  } catch {
-    return null;
-  }
-}
+const loadPolicy = cache((id: string) => fetchPolicy(id, serverApiBaseUrl));
 
 export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
-  const policy = await loadPolicy((await params).id);
+  const policy = await loadPolicy((await params).id).catch(() => undefined);
+  if (policy === undefined) return { title: "정책 정보를 불러오지 못했습니다 | AIDLINK" };
   return policy
     ? { title: `${policy.name} | AIDLINK`, description: policy.description }
     : { title: "정책을 찾을 수 없습니다 | AIDLINK" };
