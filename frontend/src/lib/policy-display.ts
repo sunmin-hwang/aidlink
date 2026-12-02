@@ -13,6 +13,18 @@ import type {
 
 type DisplayOption<T extends string> = Readonly<{ value: T; label: string }>;
 
+export function officialUpdateDate(value: string | null | undefined): string {
+  if (!value) return "정보 없음";
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? "정보 없음" : date.toLocaleDateString("ko-KR", { timeZone: "Asia/Seoul" });
+}
+
+export function collectionCheckedAt(value: string | null | undefined): string {
+  if (!value) return "정보 없음";
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? "정보 없음" : date.toLocaleString("ko-KR", { timeZone: "Asia/Seoul" });
+}
+
 export const REGION_OPTIONS = [
   { value: "SEOUL", label: "서울특별시" },
   { value: "BUSAN", label: "부산광역시" },

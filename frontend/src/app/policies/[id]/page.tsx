@@ -4,6 +4,8 @@ import { notFound } from "next/navigation";
 import { serverApiBaseUrl } from "../../../lib/api";
 import {
   applicationMethodDescription,
+  officialUpdateDate,
+  collectionCheckedAt,
   regionLabel,
   splitPolicyText,
   summarizePolicyText,
@@ -181,8 +183,10 @@ export default async function PolicyDetailPage({ params }: { params: Params }) {
               <div><dt>신청방법</dt><ApplicationDetailValue value={applicationMethodDescription(policy.applicationMethod)} /></div>
               <div><dt>필요서류</dt><ApplicationDetailValue value={policy.requiredDocuments} /></div>
               <div><dt>제공기관</dt><dd>{policy.provider}</dd></div>
-              <div><dt>공식 원문 갱신</dt><dd>{policy.sourceUpdatedAt ? new Date(policy.sourceUpdatedAt).toLocaleDateString("ko-KR") : "정보 없음"}</dd></div>
+              <div><dt>공식 정보 수정일</dt><dd>{officialUpdateDate(policy.sourceUpdatedAt)}</dd></div>
+              <div><dt>수집 확인</dt><dd>{collectionCheckedAt(policy.lastCollectedAt)}</dd></div>
             </dl>
+            <p className="muted">공식 정보 수정일은 제공 API에 기록된 날짜입니다. 수집 확인 시각과 다르며, 연결된 원문 페이지의 수정일을 뜻하지 않습니다.</p>
           </section>
           <div className="detail-actions">
             {directApplicationUrl && (

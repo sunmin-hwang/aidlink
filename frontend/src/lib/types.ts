@@ -86,6 +86,7 @@ export type Policy = {
   applicationUrl: string;
   sourceUrl: string;
   sourceUpdatedAt: string | null;
+  lastCollectedAt: string | null;
   analysisStatus: string;
   rule: RuleNode | null;
 };
