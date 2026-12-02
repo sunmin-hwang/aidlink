@@ -52,6 +52,11 @@ public class JpaPolicyCatalog implements PolicyCatalog {
     }
 
     @Override
+    public List<String> findCategories() {
+        return repository.findDistinctCategories(PolicyLifecycleStatus.ACTIVE);
+    }
+
+    @Override
     public Optional<Policy> findById(long policyId) {
         return repository.findOnePublicWithRule(policyId)
                 .map(this::toDomain);

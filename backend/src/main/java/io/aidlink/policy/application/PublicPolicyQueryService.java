@@ -49,4 +49,8 @@ public class PublicPolicyQueryService {
         return policyCatalog.search(criteria)
                 .map(policy -> PublicPolicyView.from(policy, ruleJsonMapper));
     }
+
+    public List<String> findCategories() {
+        return policyCatalog.findCategories();
+    }
 }

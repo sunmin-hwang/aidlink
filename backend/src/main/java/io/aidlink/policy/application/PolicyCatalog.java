@@ -10,6 +10,8 @@ public interface PolicyCatalog {
 
     long count();
 
+    List<String> findCategories();
+
     PageResult<Policy> search(PolicySearchCriteria criteria);
 
     Optional<Policy> findById(long policyId);

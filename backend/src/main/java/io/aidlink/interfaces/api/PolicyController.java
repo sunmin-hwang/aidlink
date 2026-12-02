@@ -50,6 +50,11 @@ public class PolicyController {
         return PolicySearchResponse.from(policyQueryService.search(criteria), criteria.sort());
     }
 
+    @GetMapping("/categories")
+    public List<String> categories() {
+        return policyQueryService.findCategories();
+    }
+
     @GetMapping("/{policyId}")
     public PublicPolicyView findOne(@PathVariable long policyId) {
         return policyQueryService.findById(policyId)
