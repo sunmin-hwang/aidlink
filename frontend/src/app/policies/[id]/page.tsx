@@ -13,6 +13,7 @@ import {
 import type { Policy, RuleNode } from "../../../lib/types";
 import { BookmarkButton } from "../../../components/BookmarkButton";
 import { ApplicationPeriodDisplay } from "../../../components/ApplicationPeriodDisplay";
+import { policyLinks } from "../../../lib/policy-links";
 
 export const dynamic = "force-dynamic";
 
@@ -108,26 +109,10 @@ function ApplicationDetailValue({ value }: { value: string }) {
   );
 }
 
-function officialUrl(value: string): string | null {
-  try {
-    const url = new URL(value);
-    const placeholder = url.hostname === "example.go.kr" || url.hostname.endsWith(".example.go.kr");
-    const retiredPortalRoute = (url.hostname === "www.gov.kr" || url.hostname === "gov.kr")
-      && url.pathname.startsWith("/portal/rcvfvrSvc/dtlEx/");
-    return (url.protocol === "https:" || url.protocol === "http:") && !placeholder && !retiredPortalRoute
-      ? url.toString()
-      : null;
-  } catch {
-    return null;
-  }
-}
-
 export default async function PolicyDetailPage({ params }: { params: Params }) {
   const policy = await loadPolicy((await params).id);
   if (!policy) notFound();
-  const applicationUrl = officialUrl(policy.applicationUrl);
-  const sourceUrl = officialUrl(policy.sourceUrl);
-  const directApplicationUrl = applicationUrl && applicationUrl !== sourceUrl ? applicationUrl : null;
+  const links = policyLinks(policy.applicationUrl, policy.sourceUrl);
 
   return (
     <main className="page-shell shell">
@@ -189,22 +174,23 @@ export default async function PolicyDetailPage({ params }: { params: Params }) {
             <p className="muted">공식 정보 수정일은 제공 API에 기록된 날짜입니다. 수집 확인 시각과 다르며, 연결된 원문 페이지의 수정일을 뜻하지 않습니다.</p>
           </section>
           <div className="detail-actions">
-            {directApplicationUrl && (
-              <a className="primary-link" href={directApplicationUrl} target="_blank" rel="noreferrer">공식 온라인 신청</a>
+            {links.application && (
+              <a className="primary-link" href={links.application.url} target="_blank" rel="noreferrer" title="새 창에서 열기">{links.application.label}</a>
             )}
-            {sourceUrl && (
-              <a className={directApplicationUrl ? "secondary-link" : "primary-link"} href={sourceUrl} target="_blank" rel="noreferrer">
-                공식 원문 보기
+            {links.source && (
+              <a className={links.application ? "secondary-link" : "primary-link"} href={links.source.url} target="_blank" rel="noreferrer" title="새 창에서 열기">
+                {links.source.label}
               </a>
             )}
-            {!applicationUrl && !sourceUrl && <span className="empty-rule">현재 연결 가능한 공식 원문을 확인 중입니다. 위 신청방법과 제공기관 안내를 확인해 주세요.</span>}
+            {!links.application && !links.source && <span className="empty-rule">현재 표시할 수 있는 정책 링크가 없습니다. 위 신청방법과 제공기관 안내를 확인해 주세요.</span>}
             <BookmarkButton policyId={policy.id} />
           </div>
           <p className="empty-rule">
-            {!sourceUrl ? `정부24의 기존 상세 링크가 현재 연결되지 않습니다. ${policy.provider}에 정책명으로 문의하거나 ` : "다른 안내가 필요하면 "}
-            <a href="https://plus.gov.kr/" target="_blank" rel="noreferrer">정부24 홈</a>을 이용해 주세요.
+            {!links.source ? `현재 표시할 수 있는 정책 원문 링크가 없습니다. ${policy.provider}에 정책명으로 문의하거나 ` : "다른 안내가 필요하면 "}
+            <a href="https://plus.gov.kr/" target="_blank" rel="noreferrer">정부24 홈페이지</a>를 이용해 주세요.
             정책명: {policy.name}
           </p>
+          {links.application && <p className="empty-rule">연결된 사이트에서 해당 정책과 신청 절차를 확인해 주세요. 홈페이지·안내·검색 또는 로그인을 거쳐야 할 수 있습니다.</p>}
         </section>
 
         <aside className="detail-card rule-card">
