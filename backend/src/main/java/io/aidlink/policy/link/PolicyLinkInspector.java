@@ -24,13 +24,10 @@ public class PolicyLinkInspector {
         Integer httpStatus = null;
         try {
             for (int redirects = 0; redirects <= 4; redirects++) {
-                if (PublicPolicyLink.usableUrl(current).isEmpty() || !safeDestination(URI.create(current))) {
+                if (PublicPolicyLink.usableUrl(current).isEmpty() || !allowedDestination(URI.create(current))) {
                     return new LinkCheckResult(BLOCKED_URL, current, httpStatus, "게시 제외 경로이거나 허용되지 않은 외부 주소입니다.");
                 }
-                Connection.Response response = Jsoup.connect(current)
-                        .userAgent("AIDLINK-LinkCheck/1.0")
-                        .timeout(8000).maxBodySize(1_000_000)
-                        .followRedirects(false).ignoreHttpErrors(true).ignoreContentType(true).execute();
+                Connection.Response response = fetchPage(current);
                 httpStatus = response.statusCode();
                 if (httpStatus >= 300 && httpStatus < 400) {
                     String location = response.header("Location");
@@ -52,6 +49,14 @@ public class PolicyLinkInspector {
             return new LinkCheckResult(BLOCKED_URL, current, httpStatus, "주소 형식을 확인해 주세요.");
         }
         throw new IllegalStateException("unreachable");
+    }
+
+    boolean allowedDestination(URI uri) throws IOException { return safeDestination(uri); }
+
+    Connection.Response fetchPage(String url) throws IOException {
+        return Jsoup.connect(url).userAgent("AIDLINK-LinkCheck/1.0")
+                .timeout(8000).maxBodySize(1_000_000)
+                .followRedirects(false).ignoreHttpErrors(true).ignoreContentType(true).execute();
     }
 
     static boolean safeDestination(URI uri) throws IOException {

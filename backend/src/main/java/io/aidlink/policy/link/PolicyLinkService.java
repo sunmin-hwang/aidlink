@@ -115,6 +115,7 @@ public class PolicyLinkService {
         return locked(() -> {
             List<Long> ids = jdbc.queryForList("""
                     SELECT id FROM policy WHERE lifecycle_status = 'ACTIVE'
+                        AND nullif(btrim(verified_source_url), '') IS NOT NULL
                         AND (source_link_next_check_at IS NULL OR source_link_next_check_at <= now())
                     ORDER BY (verified_source_url IS NOT NULL) DESC, source_link_next_check_at NULLS FIRST, id LIMIT ?
                     """, Long.class, limit);

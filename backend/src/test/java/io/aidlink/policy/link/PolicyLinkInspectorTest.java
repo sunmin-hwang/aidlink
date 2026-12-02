@@ -4,11 +4,60 @@ import org.jsoup.Jsoup;
 import org.junit.jupiter.api.Test;
 
 import java.net.URI;
+import java.io.IOException;
+import java.util.*;
+import org.jsoup.Connection;
+import static org.mockito.Mockito.*;
 
 import static io.aidlink.policy.link.LinkCheckResult.Status.*;
 import static org.assertj.core.api.Assertions.assertThat;
 
 class PolicyLinkInspectorTest {
+    @Test
+    void redirectsAreRevalidatedAndHomePagesNeverCountAsPolicyContent() throws Exception {
+        var inspector = new FakeInspector();
+        inspector.pages.put("https://official.go.kr/start", response(302,"/detail", ""));
+        inspector.pages.put("https://official.go.kr/detail", response(200,null,"<h1>청년 월세 지원</h1><p>지원대상 청년 신청방법 방문</p>"));
+        assertThat(inspector.inspect("https://official.go.kr/start","청년 월세 지원").status()).isEqualTo(CONTENT_MATCH);
+        assertThat(inspector.requested).containsExactly("https://official.go.kr/start","https://official.go.kr/detail");
+        inspector.requested.clear();
+        inspector.pages.put("https://official.go.kr/start",response(302,"http://127.0.0.1/private", ""));
+        assertThat(inspector.inspect("https://official.go.kr/start","청년 월세 지원").status()).isEqualTo(BLOCKED_URL);
+        assertThat(inspector.requested).containsExactly("https://official.go.kr/start");
+        inspector.pages.put("https://official.go.kr/start",response(302,"/", ""));
+        inspector.pages.put("https://official.go.kr/",response(200,null,"<h1>기관 홈페이지</h1><p>전체 서비스 검색</p>"));
+        assertThat(inspector.inspect("https://official.go.kr/start","청년 월세 지원").status()).isEqualTo(OTHER_PAGE);
+        inspector.pages.put("https://official.go.kr/start",response(302,"/start", ""));
+        inspector.requested.clear();
+        assertThat(inspector.inspect("https://official.go.kr/start","청년 월세 지원").status()).isEqualTo(OTHER_PAGE);
+        assertThat(inspector.requested).hasSize(5);
+    }
+
+    @Test
+    void timeoutsAndNonHtmlDocumentsRemainFailuresOrManualReviewCandidates() throws Exception {
+        var inspector=new FakeInspector();
+        assertThat(inspector.inspect("https://official.go.kr/timeout","청년 월세 지원").status()).isEqualTo(CONNECTION_FAILED);
+        var pdf=response(200,null,"");when(pdf.contentType()).thenReturn("application/pdf");
+        inspector.pages.put("https://official.go.kr/pdf",pdf);
+        assertThat(inspector.inspect("https://official.go.kr/pdf","청년 월세 지원").status()).isEqualTo(OTHER_PAGE);
+    }
+
+    private static Connection.Response response(int status,String location,String html) throws IOException {
+        var response=mock(Connection.Response.class);
+        when(response.statusCode()).thenReturn(status);when(response.header("Location")).thenReturn(location);
+        when(response.contentType()).thenReturn("text/html");when(response.parse()).thenReturn(Jsoup.parse(html));
+        return response;
+    }
+    private static class FakeInspector extends PolicyLinkInspector {
+        final Map<String,Connection.Response> pages=new HashMap<>();
+        final List<String> requested=new ArrayList<>();
+        @Override boolean allowedDestination(URI uri) {return "official.go.kr".equals(uri.getHost());}
+        @Override Connection.Response fetchPage(String url) throws IOException {
+            requested.add(url);
+            if(!pages.containsKey(url)) throw new java.net.SocketTimeoutException();
+            return pages.get(url);
+        }
+    }
     @Test
     void successCodeAloneDoesNotProvePolicyContent() {
         assertThat(classify(200, "<title>혜택 모아보기</title><p>전체 혜택 검색</p>" )).isEqualTo(OTHER_PAGE);
