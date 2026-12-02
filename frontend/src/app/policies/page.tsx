@@ -53,6 +53,18 @@ async function loadPolicies(params: Record<string, string | string[] | undefined
   }
 }
 
+async function loadCategories(): Promise<string[] | null> {
+  try {
+    const response = await fetch(`${serverApiBaseUrl}/api/v1/policies/categories`, { cache: "no-store" });
+    if (!response.ok) return null;
+    const categories: unknown = await response.json();
+    return Array.isArray(categories) && categories.every(value => typeof value === "string" && value.trim())
+      ? categories : null;
+  } catch {
+    return null;
+  }
+}
+
 function first(value: string | string[] | undefined): string {
   return Array.isArray(value) ? value[0] ?? "" : value ?? "";
 }
@@ -84,7 +96,7 @@ function policiesHref(
 export default async function PoliciesPage({ searchParams }: { searchParams: SearchParams }) {
   const params = await searchParams;
   const requestedPage = parseRequestedPage(first(params.page));
-  const { result, failed } = await loadPolicies(params);
+  const [{ result, failed }, categories] = await Promise.all([loadPolicies(params), loadCategories()]);
   const normalizedPage = result && result.totalPages > 0 ? result.page + 1 : 1;
   if (!failed && result && first(params.page) && requestedPage !== normalizedPage) {
     redirect(policiesHref(params, normalizedPage));
@@ -110,10 +122,10 @@ export default async function PoliciesPage({ searchParams }: { searchParams: Sea
           분야
           <select name="category" defaultValue={category}>
             <option value="">전체 분야</option>
-            <option value="주거">주거</option>
-            <option value="취업">취업</option>
-            <option value="생활">생활</option>
+            {category && !categories?.includes(category) && <option value={category}>{category} (현재 선택)</option>}
+            {categories?.map(value => <option value={value} key={value}>{value}</option>)}
           </select>
+          {categories === null && <span role="status">분야 목록을 불러오지 못했습니다. 잠시 후 새로고침해 주세요.</span>}
         </label>
         <label>
           지역
