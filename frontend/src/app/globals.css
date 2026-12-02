@@ -2955,6 +2955,42 @@ select:focus {
 .email-change-panel input { min-width: 0; width: 100%; }
 .email-change-panel p, .email-change-panel strong { overflow-wrap: anywhere; }
 .email-change-panel .page-heading h1 { font-size: clamp(1.8rem, 5vw, 2.8rem); }
+.email-settings { max-width: 680px; padding-top: 44px; }
+.email-settings-intro { margin-bottom: 24px; }
+.email-settings-intro > p { margin: 8px 0 0; color: var(--muted); font-size: .85rem; }
+.email-change-card { min-width: 0; overflow: hidden; box-shadow: 12px 14px 0 var(--accent); }
+.email-change-steps { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 12px; margin: 0; padding: 24px 32px; border-bottom: 1px solid var(--line); list-style: none; }
+.email-change-steps li { display: flex; gap: 7px; align-items: center; color: #61757e; font-size: .73rem; font-weight: 750; white-space: nowrap; }
+.email-change-steps li > span { display: grid; place-items: center; flex-shrink: 0; width: 26px; height: 26px; border: 1px solid var(--line); border-radius: 50%; font: 700 .65rem monospace; }
+.email-change-steps .is-current { color: var(--green); }
+.email-change-steps .is-current > span { color: white; background: var(--green); border-color: var(--green); }
+.email-change-steps .is-complete > span { color: var(--green); background: var(--accent); border-color: transparent; }
+.email-current { display: grid; gap: 6px; padding: 15px 18px; margin: 0 32px 24px; border: 1px solid var(--line); border-radius: 8px; background: #f5f9fa; }
+.email-current > span, .email-destination > span { color: var(--muted); font-size: .72rem; }
+.email-current > strong, .email-destination > strong { color: var(--ink); font-size: .86rem; overflow-wrap: anywhere; }
+.email-change-card form { padding: 0 32px 30px; gap: 20px; }
+.email-change-card .recovery-secondary:disabled { opacity: .55; cursor: default; }
+.email-change-notice { margin: 0 32px 22px; color: var(--green); font-size: .78rem; line-height: 1.7; }
+.email-change-error { margin: 0 32px 22px; }
+.email-change-error .recovery-secondary { width: 100%; margin-top: 12px; }
+.email-destination { display: grid; gap: 8px; padding: 18px; border-radius: 8px; background: var(--green-soft); }
+.email-edit { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 5px 0; border: 0; color: var(--green); background: transparent; font: inherit; font-size: .76rem; font-weight: 750; text-underline-offset: 4px; text-decoration: underline; cursor: pointer; }
+.email-destination .email-edit { justify-self: start; }
+.email-change-card .email-change-code { text-align: center; font: 750 1.7rem monospace; letter-spacing: .35em; }
+.email-change-warning { padding: 16px 18px; border-left: 3px solid var(--green); background: #f4f8fa; font-size: .77rem; }
+.email-change-warning p { margin: 7px 0 0; color: var(--muted); line-height: 1.8; word-break: keep-all; }
+.email-change-complete { display: grid; gap: 24px; padding: 0 32px 32px; }
+.email-change-card :is(p,strong) { overflow-wrap: anywhere; }
+@media(max-width:620px) {
+  .email-settings { padding-top: 28px; }
+  .email-change-card { box-shadow: 5px 7px 0 var(--accent); }
+  .email-change-steps { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 14px; padding: 20px; }
+  .email-current, .email-change-notice, .email-change-error { margin-right: 20px; margin-left: 20px; }
+  .email-change-card form, .email-change-complete { padding: 0 20px 24px; }
+}
+@media(prefers-reduced-motion:reduce) {
+  .email-change-card { animation: none; }
+}
 .withdrawal-notes { padding-left: 1.4rem; line-height: 1.8; }
 .consent-row { display: flex; align-items: flex-start; gap: .6rem; line-height: 1.6; }
 .email-change-panel .consent-row input, .recovery-shell .consent-row input { width: 1.1rem; min-width: 1.1rem; margin-top: .25rem; }
