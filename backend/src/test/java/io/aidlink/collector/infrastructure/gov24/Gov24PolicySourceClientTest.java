@@ -75,4 +75,18 @@ class Gov24PolicySourceClientTest {
         assertThat(merged.policies().getFirst().payload().path("구비서류").asText())
                 .isEqualTo("서류 1");
     }
+
+    @Test
+    void retainsOfficialListUpdateDateWhenDetailOnlyAddsApplicationFields() throws Exception {
+        var list=client.parsePage(objectMapper.readTree("""
+                {"data":[{"서비스ID":"DATE-1","서비스명":"날짜 병합 시험","수정일시":"2026-08-11"}],"totalCount":1}
+                """),1,1);
+        var detail=client.parsePage(objectMapper.readTree("""
+                {"data":[{"서비스ID":"DATE-1","서비스명":"날짜 병합 시험","신청방법":"방문"}],"totalCount":1}
+                """),1,1);
+        var merged=client.mergePages(list,detail).policies().getFirst();
+        assertThat(new io.aidlink.collector.application.Gov24PolicyNormalizer().normalize(merged).sourceUpdatedAt())
+                .isEqualTo(java.time.Instant.parse("2026-08-10T15:00:00Z"));
+        assertThat(merged.payload().path("신청방법").asText()).isEqualTo("방문");
+    }
 }

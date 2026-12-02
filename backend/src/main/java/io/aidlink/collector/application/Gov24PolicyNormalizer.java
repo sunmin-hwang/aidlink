@@ -8,11 +8,13 @@ import io.aidlink.policy.domain.PolicyAnalysisStatus;
 import org.springframework.stereotype.Component;
 
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
+import java.time.format.ResolverStyle;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -21,7 +23,7 @@ import java.util.Map;
 public class Gov24PolicyNormalizer {
 
     private static final DateTimeFormatter GOV24_DATE_TIME =
-            DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
+            DateTimeFormatter.ofPattern("uuuu-MM-dd HH:mm:ss").withResolverStyle(ResolverStyle.STRICT);
     private static final Map<String, String> REGION_CODES = regionCodes();
 
     public NormalizedPolicy normalize(RawPolicyDocument document) {
@@ -135,7 +137,11 @@ public class Gov24PolicyNormalizer {
                 text -> OffsetDateTime.parse(text).toInstant(),
                 text -> LocalDateTime.parse(text, GOV24_DATE_TIME)
                         .atZone(ZoneId.of("Asia/Seoul"))
-                        .toInstant()
+                        .toInstant(),
+                // Date-only source values retain their Korean calendar date. The boundary
+                // is a storage convention, not an assertion of the actual update time.
+                text -> LocalDate.parse(text, DateTimeFormatter.ISO_LOCAL_DATE)
+                        .atStartOfDay(ZoneId.of("Asia/Seoul")).toInstant()
         )) {
             try {
                 return parser.parse(value);

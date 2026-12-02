@@ -16,6 +16,24 @@ class Gov24PolicyNormalizerTest {
     private final Gov24PolicyNormalizer normalizer = new Gov24PolicyNormalizer();
 
     @Test
+    void preservesOfficialDatesAndAliasesWithoutUsingCollectionOrRegistrationTime() throws Exception {
+        for (String field : java.util.List.of("수정일시", "수정일", "updatedAt")) {
+            var payload = objectMapper.createObjectNode().put("서비스명", "날짜 시험")
+                    .put(field, "2026-08-11").put("등록일시", "20261202130000");
+            var policy = normalizer.normalize(new RawPolicyDocument(PolicySource.GOV24, "DATE", payload));
+            assertThat(policy.sourceUpdatedAt()).isEqualTo(Instant.parse("2026-08-10T15:00:00Z"));
+        }
+        for (String invalid : java.util.List.of("", "정보 없음", "2026-02-30", "2026-13-01", "2026-02-30 09:00:00")) {
+            var payload = objectMapper.createObjectNode().put("서비스명", "날짜 시험")
+                    .put("수정일시", invalid).put("등록일시", "20261202130000");
+            assertThat(normalizer.normalize(new RawPolicyDocument(PolicySource.GOV24, "DATE", payload))
+                    .sourceUpdatedAt()).isNull();
+        }
+        var missing = objectMapper.createObjectNode().put("서비스명", "날짜 시험").put("등록일시", "20261202130000");
+        assertThat(normalizer.normalize(new RawPolicyDocument(PolicySource.GOV24, "DATE", missing)).sourceUpdatedAt()).isNull();
+    }
+
+    @Test
     void mapsOfficialFieldsWithoutInventingAnApplicationPeriod() throws Exception {
         var payload = objectMapper.readTree("""
                 {

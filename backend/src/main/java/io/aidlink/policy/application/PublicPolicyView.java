@@ -28,7 +28,8 @@ public record PublicPolicyView(
         PolicyAnalysisStatus analysisStatus,
         JsonNode rule,
         io.aidlink.policy.period.PublicApplicationPeriod applicationPeriod,
-        io.aidlink.policy.domain.PolicyLifecycleStatus lifecycleStatus
+        io.aidlink.policy.domain.PolicyLifecycleStatus lifecycleStatus,
+        Instant lastCollectedAt
 ) {
     public static PublicPolicyView from(Policy policy, RuleJsonMapper mapper) {
         return new PublicPolicyView(
@@ -51,7 +52,8 @@ public record PublicPolicyView(
                 policy.analysisStatus(),
                 policy.rule() == null ? null : mapper.toJson(policy.rule()),
                 policy.applicationPeriod(),
-                policy.lifecycleStatus()
+                policy.lifecycleStatus(),
+                policy.lastSeenAt()
         );
     }
 }
