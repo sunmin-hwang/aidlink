@@ -6,9 +6,9 @@ AIDLINK는 공공지원 정책을 검색하고 사용자 프로필과 정책 조
 
 작성 기준: 2026-12-03. 실제 배포 파일은 `infra/aws/terraform/`, `docker-compose.aws-lean.yml`, `.github/workflows/deploy-aws.yml`입니다. 현재 구성은 AWS 크레딧을 사용할 수 있지만 **항상 무료인 구성은 아닙니다.**
 
-## 기말 제출물과 설정 파일
+## 배포 설정 파일
 
-교수님이 별도 AWS 계정에 배포하는 경우를 기준으로 합니다. 직접 작성하는 **서버 환경변수는 `.env.aws` 하나**이며 앱·메일·모니터링 설정을 함께 관리합니다. [통합 예시](.env.aws.example)를 복사해 사용합니다. 로컬 개발용 `.env`나 `frontend/.env`를 추가로 준비할 필요는 없습니다.
+별도 AWS 계정에 새로 배포하는 경우를 기준으로 합니다. 직접 작성하는 **서버 환경변수는 `.env.aws` 하나**이며 앱·메일·모니터링 설정을 함께 관리합니다. [통합 예시](.env.aws.example)를 복사해 사용합니다. 로컬 개발용 `.env`나 `frontend/.env`를 추가로 준비할 필요는 없습니다.
 
 | 준비할 파일/설정 | 위치와 작성 주체 |
 | --- | --- |
@@ -16,9 +16,9 @@ AIDLINK는 공공지원 정책을 검색하고 사용자 프로필과 정책 조
 | `production.tfvars` | 인프라를 새로 만들 때만 사용. [예시](infra/aws/terraform/terraform.tfvars.example)를 복사해 본인 계정·SSH·DB 설정 입력 |
 | `backend.hcl` | 인프라를 새로 만들 때만 사용. 아래 4절에 따라 본인 Terraform 상태용 S3 지정 |
 | GitHub 설정 | Fork의 `AWS_DEPLOY_ENABLED` 변수·`production` 환경·배포 runner 설정 |
-| `.env.images`, `.env.monitoring-targets` | 배포 스크립트가 자동 생성. 제출하거나 직접 작성할 필요 없음 |
+| `.env.images`, `.env.monitoring-targets` | 배포 스크립트가 자동 생성. 직접 작성할 필요 없음 |
 
-**제출함:** GitHub 링크·제출 커밋 SHA·`.env.aws`를 함께 전달합니다. 인프라 준비는 이 README와 기존 `terraform.tfvars.example`을 참고하며 별도 예시 문서를 추가하지 않습니다. 아직 교수님 AWS 주소/DB가 정해지지 않았다면 해당 칸은 `YOUR_...`로 남기고, 생성 후 채워야 한다고 표시합니다. API/메일 사용을 위한 자격 증명을 제공할 경우 제출용으로 따로 발급하고 제출함으로 전달합니다. 기존 운영 DB 비밀번호·AWS 로그인 자격 증명·SSH 개인키·운영 DB 백업은 포함하지 않습니다. `.env.aws` 실제 값은 Git에 올리지 않습니다.
+인프라 준비는 이 README와 `terraform.tfvars.example`을 참고합니다. `YOUR_...` 항목은 실제 AWS 계정·도메인·DB 값으로 바꿉니다. API/메일 자격 증명은 새 배포 환경에 맞게 준비하고, 기존 운영 DB 비밀번호·AWS 로그인 자격 증명·SSH 개인키를 재사용하지 않습니다. `.env.aws` 실제 값은 Git에 올리지 않습니다.
 
 이 안내는 새 AWS 서버를 만드는 경로입니다. 이미 준비된 서버를 쓰는 경우에는 ARM64 Linux·Docker/Compose·PostgreSQL17·HTTPS 도메인 조건을 확인한 뒤 인프라 생성 절차를 건너뛸 수 있습니다. 현재 실행 이미지는 ARM64 전용입니다.
 
@@ -192,12 +192,12 @@ Docker 소켓 권한 오류가 나면 로그아웃 후 다시 SSH로 접속합�
 
 ## 6. 서버 환경 변수와 도메인 준비
 
-로컬 저장소에서 통합 예시를 복사해 값을 채웁니다. 제출받은 `.env.aws`가 있다면 새 인프라 값이 모두 반영됐는지 확인한 후 같은 위치에 전송합니다.
+로컬 저장소에서 통합 예시를 복사해 값을 채웁니다. 이미 작성한 `.env.aws`가 있다면 새 인프라 값이 모두 반영됐는지 확인한 후 같은 위치에 전송합니다.
 
 ```bash
 cp .env.aws.example .env.aws
 chmod 600 .env.aws
-# 편집기로 .env.aws의 도메인·DB·초기 검수 계정 등 필요한 값을 입력
+# 편집기로 .env.aws의 도메인·DB·초기 관리자 계정 등 필요한 값을 입력
 scp -i ~/.ssh/aidlink .env.aws ubuntu@YOUR_EC2_PUBLIC_IP:/opt/aidlink/.env.aws
 ```
 
@@ -227,7 +227,7 @@ AIDLINK_GOV24_SCHEDULING_ENABLED=false
 
 ### 새 DB의 최초 로그인 계정
 
-새 DB에는 기본 사용자나 공용 비밀번호가 없습니다. 메일 없이 최초 검수를 하려면 **본인 새 DB에서만** `.env.aws`에 아래 값을 지정해 최초 배포합니다.
+새 DB에는 기본 사용자나 공용 비밀번호가 없습니다. 메일 없이 최초 로그인 계정을 만들려면 **본인 새 DB에서만** `.env.aws`에 아래 값을 지정해 최초 배포합니다.
 
 ```dotenv
 AIDLINK_BOOTSTRAP_ADMIN_ENABLED=true
