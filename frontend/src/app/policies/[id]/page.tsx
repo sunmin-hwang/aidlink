@@ -84,13 +84,13 @@ function ReadablePolicyText({ value }: { value: string }) {
   );
 }
 
-function ApplicationDetailValue({ value }: { value: string }) {
+function ApplicationDetailValue({ value, label }: { value: string; label: string }) {
   if (value.length <= 110) return <dd>{value}</dd>;
 
   return (
     <dd>
       <details className="application-more">
-        <summary>
+        <summary aria-label={`${label} 전체 내용`}>
           <span>{summarizePolicyText(value, 78)}</span>
           <b aria-hidden="true">
             <span className="expand-label">전체 보기</span>
@@ -111,10 +111,13 @@ export default async function PolicyDetailPage({ params }: { params: Params }) {
   const links = policyLinks(policy.applicationUrl, policy.sourceUrl);
 
   return (
-    <main className="page-shell shell">
+    <main className="page-shell shell policy-detail-page">
       <Link className="back-link" href="/policies">← 정책 목록</Link>
       <article className="policy-hero">
-        <div className="catalog-meta"><span>{policy.category}</span><span>{regionLabel(policy.regionCode)}</span></div>
+        <div className="policy-detail-topline">
+          <div className="catalog-meta"><span>{policy.category}</span><span>{regionLabel(policy.regionCode)}</span></div>
+          <BookmarkButton policyId={policy.id} />
+        </div>
         <h1>{policy.name}</h1>
         <p>{policy.description}</p>
       </article>
@@ -134,12 +137,19 @@ export default async function PolicyDetailPage({ params }: { params: Params }) {
         </article>
       </section>
 
+      <nav className="policy-section-nav" aria-label="정책 상세 항목">
+        <a href="#policy-benefit">지원 내용</a>
+        <a href="#policy-eligibility">지원 대상</a>
+        <a href="#policy-application">신청 안내</a>
+        <a href="#policy-comparison">비교 항목</a>
+      </nav>
+
       <div className="detail-layout">
         <section className="detail-card">
           <section className="policy-info-section">
             <div className="policy-section-heading">
               <span aria-hidden="true">01</span>
-              <div><p>BENEFIT</p><h2>어떤 지원을 받나요?</h2></div>
+              <h2 id="policy-benefit" tabIndex={-1}>어떤 지원을 받나요?</h2>
             </div>
             <ReadablePolicyText value={policy.supportContent} />
           </section>
@@ -147,7 +157,7 @@ export default async function PolicyDetailPage({ params }: { params: Params }) {
           <section className="policy-info-section">
             <div className="policy-section-heading">
               <span aria-hidden="true">02</span>
-              <div><p>ELIGIBILITY</p><h2>누가 신청할 수 있나요?</h2></div>
+              <h2 id="policy-eligibility" tabIndex={-1}>누가 신청할 수 있나요?</h2>
             </div>
             <ReadablePolicyText value={policy.targetDescription} />
           </section>
@@ -155,13 +165,13 @@ export default async function PolicyDetailPage({ params }: { params: Params }) {
           <section className="policy-info-section">
             <div className="policy-section-heading">
               <span aria-hidden="true">03</span>
-              <div><p>APPLICATION</p><h2>어떻게 신청하나요?</h2></div>
+              <h2 id="policy-application" tabIndex={-1}>어떻게 신청하나요?</h2>
             </div>
             <dl className="detail-list application-detail-list">
               <div><dt>신청 기간</dt><dd><ApplicationPeriodDisplay policy={policy} /></dd></div>
               {policy.applicationPeriod?.origin === "PROVIDER_REVIEW" && <div><dt>기간 확인 근거</dt><dd>제공기관 공식 공고 확인 · {policy.applicationPeriod.verifiedAt && new Date(policy.applicationPeriod.verifiedAt).toLocaleDateString("ko-KR", { timeZone: "Asia/Seoul" })}</dd></div>}
-              <div><dt>신청방법</dt><ApplicationDetailValue value={applicationMethodDescription(policy.applicationMethod)} /></div>
-              <div><dt>필요서류</dt><ApplicationDetailValue value={policy.requiredDocuments} /></div>
+              <div><dt>신청방법</dt><ApplicationDetailValue label="신청방법" value={applicationMethodDescription(policy.applicationMethod)} /></div>
+              <div><dt>필요서류</dt><ApplicationDetailValue label="필요서류" value={policy.requiredDocuments} /></div>
               <div><dt>제공기관</dt><dd>{policy.provider}</dd></div>
               <div><dt>공식 정보 수정일</dt><dd>{officialUpdateDate(policy.sourceUpdatedAt)}</dd></div>
               <div><dt>수집 확인</dt><dd>{collectionCheckedAt(policy.lastCollectedAt)}</dd></div>
@@ -176,7 +186,6 @@ export default async function PolicyDetailPage({ params }: { params: Params }) {
                 {links.source.label}
               </a>
             )}
-            <BookmarkButton policyId={policy.id} />
           </div>
           {!links.source && <p className="empty-rule">
             원문 링크를 확인할 수 없습니다. 제공기관에 문의하거나 <a href="https://plus.gov.kr/" target="_blank" rel="noreferrer">정부24</a>에서 검색해 주세요.
@@ -184,7 +193,7 @@ export default async function PolicyDetailPage({ params }: { params: Params }) {
         </section>
 
         <aside className="detail-card rule-card">
-          <h2>내 조건과 비교할 항목</h2>
+          <h2 id="policy-comparison" tabIndex={-1}>내 조건과 비교할 항목</h2>
           {policy.rule ? <RuleTree node={policy.rule} /> : <div className="empty-rule">자격조건은 공식 안내에서 확인해 주세요.</div>}
           <Link className="text-link" href="/analysis">내 조건으로 전체 정책 분석 →</Link>
         </aside>
