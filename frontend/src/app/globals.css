@@ -3024,6 +3024,34 @@ select:focus {
   .policy-explorer .catalog-card:hover { transform: none; }
 }
 
+/* Analysis: clear result hierarchy, filters and readable condition cards. */
+.analysis-heading-actions { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+.analysis-page .analysis-summary { max-width: none; gap: 12px; margin-bottom: 24px; }
+.analysis-page .summary { min-width: 0; border: 1px solid var(--line); border-top: 2px solid var(--green); padding: 20px; }
+.analysis-page .analysis-controls { margin-bottom: 28px; }
+.analysis-page .analysis-controls label { min-width: 0; }
+.analysis-page .analysis-controls select { width: 100%; min-width: 0; }
+.analysis-page .list-heading h2 { margin: 0; font-size: 1rem; scroll-margin-top: 112px; }
+.analysis-page .analysis-list { max-width: none; }
+.analysis-page .policy-card > summary { align-items: flex-start; padding: 24px; }
+.analysis-page .policy-card > summary > div { min-width: 0; }
+.analysis-page .policy-card:focus-within { outline: 3px solid var(--green); outline-offset: 4px; }
+.analysis-page .policy-card h3 { font-size: 1.15rem; line-height: 1.5; overflow-wrap: anywhere; }
+.analysis-page .policy-card summary p, .analysis-page .policy-detail li div { min-width: 0; overflow-wrap: anywhere; }
+.analysis-page .policy-detail { padding: 0 24px 20px; }
+.analysis-page .policy-detail li { border: 1px solid var(--line); background: var(--surface); }
+.analysis-policy-link { display: inline-flex; align-items: center; min-height: 44px; margin-top: 16px; text-decoration: underline; text-underline-offset: 4px; }
+.analysis-page :is(a,button,summary):focus-visible { outline: 3px solid var(--green); outline-offset: 4px; }
+@media(max-width:600px) {
+  .analysis-heading-actions { width: 100%; align-items: stretch; }
+  .analysis-heading-actions > :is(a,button) { flex: 1 1 140px; }
+  .analysis-page .analysis-summary { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .analysis-page .summary { padding: 16px; }
+  .analysis-page .analysis-controls { grid-template-columns: minmax(0,1fr); padding: 20px; }
+  .analysis-page .policy-card > summary { flex-direction: column; gap: 12px; padding: 20px; }
+  .analysis-page .policy-detail { padding: 0 20px 20px; }
+}
+
 /* Profile: grouped inputs and account actions below the saved conditions. */
 .profile-fields { display: grid; gap: 24px; min-width: 0; margin: 0; padding: 0; border: 0; }
 .profile-group { min-width: 0; margin: 0; padding: 20px 0 0; border: 0; border-top: 1px solid var(--line); }
