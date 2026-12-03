@@ -3041,6 +3041,55 @@ select:focus {
 .analysis-page .policy-detail { padding: 0 24px 20px; }
 .analysis-page .policy-detail li { border: 1px solid var(--line); background: var(--surface); }
 .analysis-policy-link { display: inline-flex; align-items: center; min-height: 44px; margin-top: 16px; text-decoration: underline; text-underline-offset: 4px; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
+.simulation-page .simulation-layout { grid-template-columns: minmax(260px, 310px) minmax(0, 1fr); gap: 28px; }
+.simulation-page .simulation-control { padding: 26px; gap: 20px; }
+.simulation-page .simulation-control form, .simulation-page fieldset { display: grid; gap: 22px; min-width: 0; }
+.simulation-page fieldset { margin: 0; padding: 0; border: 0; }
+.simulation-page label { min-width: 0; }
+.simulation-page label :is(input,select) { width: 100%; min-width: 0; }
+.simulation-page .field-unit { color: var(--muted); font-size: .75rem; font-weight: 500; }
+.simulation-page .simulation-control .primary { width: 100%; }
+.simulation-page .simulation-save-note { margin: 0; color: var(--muted); font-size: .76rem; line-height: 1.7; }
+.simulation-page .simulation-assumption { margin: 0; padding: 14px 0; border-block: 1px solid var(--line); font-size: .85rem; line-height: 1.8; }
+.simulation-page .simulation-results { min-width: 0; padding: 0; border: 0; background: transparent; }
+.simulation-page .simulation-summary { grid-template-columns: repeat(3,minmax(0,1fr)); gap: 10px; margin-bottom: 24px; }
+.simulation-page .simulation-summary article { min-width: 0; padding: 18px; border: 1px solid var(--line); border-top: 2px solid var(--green); border-radius: 0; background: var(--surface); }
+.simulation-page .simulation-summary strong { font-size: 1.65rem; }
+.simulation-page .simulation-summary span { font-size: .78rem; line-height: 1.6; }
+.simulation-page .simulation-summary .lost_eligibility { border-top-color: var(--red); }
+.simulation-page .simulation-summary .unknown_changed { border-top-color: var(--blue); }
+.simulation-page .simulation-list-controls { margin-bottom: 24px; padding: 20px; }
+.simulation-page .list-heading h2 { margin: 0; font-size: 1rem; scroll-margin-top: 112px; }
+.simulation-uncertainty { margin: -4px 0 22px; color: var(--muted); font-size: .8rem; line-height: 1.8; }
+.simulation-page .change-list { gap: 16px; }
+.simulation-page .change-card { display: grid; grid-template-columns: minmax(0,1fr); align-items: start; gap: 22px; padding: 24px; background: var(--surface); }
+.simulation-page .change-card-heading { min-width: 0; }
+.simulation-page .change-card h3 { margin: 10px 0 0; font-size: 1.12rem; line-height: 1.6; overflow-wrap: anywhere; }
+.simulation-page .change-status { font-size: .78rem; }
+.simulation-page .lost_eligibility .change-status { color: var(--red); }
+.simulation-page .unknown_changed .change-status { color: var(--blue); }
+.change-comparison { display: grid; grid-template-columns: minmax(0,1fr) auto minmax(0,1fr); align-items: center; gap: 16px; margin: 0; padding: 18px 0; border-block: 1px solid var(--line); }
+.change-comparison > dl { display: grid; gap: 8px; min-width: 0; margin: 0; }
+.change-comparison dt { color: var(--muted); font-size: .75rem; }
+.change-comparison dd { margin: 0; font-size: .95rem; font-weight: 750; overflow-wrap: anywhere; }
+.simulation-page .change-comparison > span { color: var(--muted); font-size: 1.15rem; }
+.change-policy-link { display: inline-flex; gap: 12px; align-items: center; justify-self: start; min-height: 44px; text-decoration: underline; text-underline-offset: 4px; font-size: .85rem; font-weight: 700; }
+.simulation-page :is(a,button,select,input):focus-visible { outline: 3px solid var(--green); outline-offset: 4px; }
+@media(max-width: 900px) {
+  .simulation-page .simulation-layout { grid-template-columns: minmax(0,1fr); }
+}
+@media(max-width: 600px) {
+  .simulation-page .simulation-control { padding: 20px; }
+  .simulation-page .simulation-summary { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .simulation-page .simulation-summary article { padding: 16px; }
+  .simulation-page .simulation-list-controls { grid-template-columns: minmax(0,1fr); }
+  .simulation-page .change-card { padding: 20px; }
+  .change-comparison { gap: 12px; }
+}
+@media(prefers-reduced-motion:reduce) {
+  .simulation-page .change-list { transition: none; }
+}
 .analysis-page :is(a,button,summary):focus-visible { outline: 3px solid var(--green); outline-offset: 4px; }
 @media(max-width:600px) {
   .analysis-heading-actions { width: 100%; align-items: stretch; }
