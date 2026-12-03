@@ -47,8 +47,10 @@ export default function RecoverAccountPage() {
       </>}
       {error&&<p className="error" role="alert">{error}</p>}
       <button className="primary auth-submit" type="submit" disabled={busy||(!!proof&&!restore)}>{busy?"처리 중…":proof?"탈퇴 취소 및 복구":"본인 확인"}</button>
-      {proof&&<button type="button" disabled={busy} onClick={()=>{setProof("");setDeadline("");setRestore(false);setError("");}}>본인 확인 다시 하기</button>}
     </form>}
-    {!done&&<p><Link href="/auth">로그인으로 돌아가기</Link></p>}
+    {!done&&<div className="recovery-account-actions">
+      <Link href="/auth">로그인으로 돌아가기</Link>
+      {proof&&<button type="button" disabled={busy} onClick={()=>{setProof("");setDeadline("");setRestore(false);setError("");}}>본인 확인 다시 하기</button>}
+    </div>}
   </section></div></main>;
 }

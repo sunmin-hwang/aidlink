@@ -2852,6 +2852,10 @@ select:focus {
 .recovery-shell .auth-card { width: 100%; max-width: 480px; min-width: 0; }
 .recovery-shell .auth-card > p { margin-block: 1rem; line-height: 1.7; overflow-wrap: anywhere; }
 .recovery-shell form { display: grid; gap: 0.8rem; }
+.recovery-account-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 18px; }
+.recovery-account-actions > :is(a,button) { display: inline-flex; min-height: 44px; align-items: center; padding: 0; border: 0; color: inherit; background: transparent; font: inherit; font-size: .82rem; text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
+.recovery-account-actions button:disabled { opacity: .55; cursor: default; }
+.recovery-account-actions :is(a,button):focus-visible { outline: 3px solid var(--green); outline-offset: 4px; }
 .recovery-shell input { min-width: 0; width: 100%; }
 /* Recovery flow: scoped so other account screens retain their current layout. */
 .recovery-redesign { flex-direction: column; align-items: center; gap: 24px; padding-block: 56px 80px; }
