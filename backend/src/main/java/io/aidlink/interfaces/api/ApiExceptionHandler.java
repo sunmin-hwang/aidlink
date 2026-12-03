@@ -35,6 +35,13 @@ public class ApiExceptionHandler {
                 .body(Map.of("message", exception.getMessage()));
     }
 
+    @ExceptionHandler(io.aidlink.security.AccountRecoveryRequiredException.class)
+    ResponseEntity<Map<String, String>> recoveryRequired(io.aidlink.security.AccountRecoveryRequiredException exception) {
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+                .cacheControl(org.springframework.http.CacheControl.noStore())
+                .body(Map.of("code", "ACCOUNT_RECOVERY_REQUIRED", "message", "탈퇴 취소 및 복구를 진행해 주세요."));
+    }
+
     @ExceptionHandler(AuthenticationException.class)
     ResponseEntity<Map<String, String>> authenticationFailed(AuthenticationException exception) {
         return ResponseEntity.status(HttpStatus.UNAUTHORIZED)

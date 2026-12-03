@@ -31,13 +31,19 @@ public class SecurityConfiguration {
     @Bean
     AuthenticationManager authenticationManager(
             UserAccountOperations userDetailsService,
-            PasswordEncoder passwordEncoder
+            PasswordEncoder passwordEncoder,
+            org.springframework.beans.factory.ObjectProvider<io.aidlink.user.application.AccountLifecycleService> lifecycle
     ) {
         DaoAuthenticationProvider provider = new DaoAuthenticationProvider(userDetailsService);
         provider.setPasswordEncoder(passwordEncoder);
         // Check withdrawal/disabled state after password comparison, avoiding a fast status oracle.
         provider.setPreAuthenticationChecks(user -> { });
         provider.setPostAuthenticationChecks(user -> {
+            if (!user.isEnabled() && user instanceof VersionedUser versioned) {
+                var service = lifecycle.getIfAvailable();
+                if (service != null && service.canRecover(versioned.userId()))
+                    throw new AccountRecoveryRequiredException();
+            }
             if(!user.isEnabled() || !user.isAccountNonLocked() || !user.isAccountNonExpired()
                     || !user.isCredentialsNonExpired())
                 throw new org.springframework.security.authentication.DisabledException("Account unavailable");

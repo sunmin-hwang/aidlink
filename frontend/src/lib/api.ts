@@ -8,6 +8,7 @@ export class ApiError extends Error {
   constructor(
     message: string,
     readonly status: number,
+    readonly code?: string,
   ) {
     super(message);
   }
@@ -15,8 +16,12 @@ export class ApiError extends Error {
 
 export async function parseApiResponse<T>(response: Response): Promise<T> {
   if (!response.ok) {
-    const body = (await response.json().catch(() => null)) as { message?: string } | null;
-    throw new ApiError(body?.message ?? `API 요청에 실패했습니다. (${response.status})`, response.status);
+    const body = (await response.json().catch(() => null)) as { message?: unknown; code?: unknown } | null;
+    throw new ApiError(
+      typeof body?.message === "string" ? body.message : `API 요청에 실패했습니다. (${response.status})`,
+      response.status,
+      typeof body?.code === "string" ? body.code : undefined,
+    );
   }
   if (response.status === 204) return undefined as T;
   return (await response.json()) as T;

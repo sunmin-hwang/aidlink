@@ -40,6 +40,12 @@ public class AccountLifecycleService implements ApplicationRunner {
         replayErasureLedger();ready=true;processExpired();
     }
     public boolean available() {return ready&&ledger.available();}
+    @Transactional(readOnly=true)
+    public boolean canRecover(long userId) {
+        return Boolean.TRUE.equals(jdbc.queryForObject(
+                "SELECT EXISTS(SELECT 1 FROM app_user WHERE id=? AND account_status='WITHDRAWN' AND deletion_due_at>?)",
+                Boolean.class,userId,ts(clock.instant())));
+    }
     public void replayErasureLedger() {
         for(var entry:ledger.entries()) transactions.executeWithoutResult(status->{
             var rows=jdbc.queryForList("SELECT email,created_at FROM app_user WHERE id=?",entry.userId());

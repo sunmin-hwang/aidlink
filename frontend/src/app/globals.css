@@ -2950,6 +2950,9 @@ select:focus {
 .profile-withdrawal { display: flex; justify-content: flex-end; padding-top: 28px; }
 .profile-withdrawal a { display: inline-flex; min-height: 44px; align-items: center; padding: 8px 12px; color: var(--muted); font-size: .85rem; text-underline-offset: 4px; }
 .profile-withdrawal a:hover { color: var(--red); }
+.auth-mode-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; }
+.auth-mode-actions .mode-toggle { display: inline-flex; min-height: 44px; align-items: center; margin: 0; font-size: .82rem; }
+.auth-mode-actions .mode-toggle:focus-visible, .profile-withdrawal a:focus-visible { outline: 3px solid var(--green); outline-offset: 4px; }
 .consent-row { display: flex; align-items: flex-start; gap: .6rem; line-height: 1.6; }
 .email-change-panel .consent-row input, .recovery-shell .consent-row input { width: 1.1rem; min-width: 1.1rem; margin-top: .25rem; }
 

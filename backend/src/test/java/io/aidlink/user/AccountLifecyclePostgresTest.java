@@ -103,8 +103,46 @@ class AccountLifecyclePostgresTest {
         assertThat(a.isInvalid()).isTrue();
         mvc.perform(get("/api/v1/me/profile").session(b)).andExpect(status().isUnauthorized());
         mvc.perform(post("/api/v1/auth/login").contentType("application/json").content(mapper.writeValueAsString(Map.of("email",EMAIL,"password",PASSWORD))))
-                .andExpect(status().isUnauthorized());
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("ACCOUNT_RECOVERY_REQUIRED"));
         assertThat(state()).isEqualTo("WITHDRAWN");
+    }
+    @Test void recoveryRoutingRequiresCorrectCredentialsAndNeverCreatesAuthentication()throws Exception {
+        withdraw();
+        for(String email:List.of(EMAIL,"lifecycle-it-missing@example.test")) {
+            mvc.perform(post("/api/v1/auth/login").contentType("application/json")
+                    .content(mapper.writeValueAsString(Map.of("email",email,"password","incorrect-password"))))
+                    .andExpect(status().isUnauthorized()).andExpect(jsonPath("$.code").doesNotExist())
+                    .andExpect(jsonPath("$.message").value("이메일 또는 비밀번호가 올바르지 않습니다."));
+        }
+        var attempt=mvc.perform(post("/api/v1/auth/login").contentType("application/json")
+                .content(mapper.writeValueAsString(Map.of("email",EMAIL,"password",PASSWORD))))
+                .andExpect(status().isConflict()).andExpect(header().string("Cache-Control","no-store"))
+                .andExpect(jsonPath("$.code").value("ACCOUNT_RECOVERY_REQUIRED")).andReturn();
+        var session=(MockHttpSession)attempt.getRequest().getSession(false);
+        if(session!=null) assertThat(session.getAttribute("SPRING_SECURITY_CONTEXT")).isNull();
+        mvc.perform(get("/api/v1/auth/me")).andExpect(jsonPath("$.authenticated").value(false));
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM account_recovery_challenge WHERE user_id=?",Integer.class,id)).isZero();
+        assertThat(state()).isEqualTo("WITHDRAWN");
+    }
+    @Test void recoveryRoutingStopsAtTheExactDeadline()throws Exception {
+        withdraw();advance(604799);
+        mvc.perform(post("/api/v1/auth/login").contentType("application/json")
+                .content(mapper.writeValueAsString(Map.of("email",EMAIL,"password",PASSWORD))))
+                .andExpect(status().isConflict());
+        for(int seconds:List.of(1,1)) {
+            advance(seconds);
+            mvc.perform(post("/api/v1/auth/login").contentType("application/json")
+                    .content(mapper.writeValueAsString(Map.of("email",EMAIL,"password",PASSWORD))))
+                    .andExpect(status().isUnauthorized()).andExpect(jsonPath("$.code").doesNotExist());
+        }
+        assertThat(state()).isEqualTo("WITHDRAWN");
+    }
+    @Test void activeLoginStillSucceedsWithoutRecoveryRouting()throws Exception {
+        mvc.perform(post("/api/v1/auth/login").contentType("application/json")
+                .content(mapper.writeValueAsString(Map.of("email",EMAIL,"password",PASSWORD))))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.email").value(EMAIL))
+                .andExpect(jsonPath("$.code").doesNotExist());
+        assertThat(state()).isEqualTo("ACTIVE");
     }
     @Test void recoveryNeedsExplicitChoiceAndIsSessionBoundAndSingleUse()throws Exception {
         withdraw();String proof=proof();
@@ -136,7 +174,7 @@ class AccountLifecyclePostgresTest {
         resets.reset(token,"lifecycle-it-new-password",IP);
         assertThat(state()).isEqualTo("WITHDRAWN");
         mvc.perform(post("/api/v1/auth/login").contentType("application/json").content(mapper.writeValueAsString(Map.of("email",EMAIL,"password","lifecycle-it-new-password"))))
-                .andExpect(status().isUnauthorized());
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("ACCOUNT_RECOVERY_REQUIRED"));
         var result=lifecycle.authenticateRecovery(EMAIL,"lifecycle-it-new-password",SESSION,IP);
         lifecycle.restore(result.proof(),SESSION,true,IP);login(EMAIL,"lifecycle-it-new-password");
     }

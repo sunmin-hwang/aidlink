@@ -89,6 +89,10 @@ export default function AuthPage() {
       setPassword("");
       setPasswordHovered(false);
       setPasswordVisible(false);
+      if (mode === "login" && caught instanceof ApiError && caught.code === "ACCOUNT_RECOVERY_REQUIRED") {
+        window.location.assign("/auth/recover");
+        return;
+      }
       setError(caught instanceof ApiError ? caught.message : "인증 요청을 처리하지 못했습니다.");
     } finally {
       setLoading(false);
@@ -262,13 +266,14 @@ export default function AuthPage() {
               {!loading && <span aria-hidden="true">→</span>}
             </button>
           </form>
-          {isLogin && <p><Link className="mode-toggle" href="/auth/forgot-password">비밀번호 찾기</Link></p>}
-          <p><Link className="mode-toggle" href="/auth/recover">탈퇴 취소 및 복구</Link></p>
           <div className="auth-mode-row">
             <span>{isLogin ? "AIDLINK가 처음인가요?" : "이미 계정이 있나요?"}</span>
+            <div className="auth-mode-actions">
+              {isLogin && <Link className="mode-toggle" href="/auth/forgot-password">비밀번호 찾기</Link>}
             <button className="mode-toggle" disabled={loading} type="button" onClick={changeMode}>
               {isLogin ? "계정 만들기" : "로그인하기"} <span aria-hidden="true">↗</span>
             </button>
+            </div>
           </div>
         </section>}
       </div>
