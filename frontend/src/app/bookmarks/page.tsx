@@ -9,13 +9,26 @@ import { FeedbackState } from "../../components/FeedbackState";
 import type { PolicyBookmarkPage } from "../../lib/types";
 
 const PAGE_SIZE = 12;
+type BookmarkError = { kind: "session" | "load" | "remove"; message: string };
+
+function bookmarkError(caught: unknown, kind: "load" | "remove"): BookmarkError {
+  if (caught instanceof ApiError && caught.status === 401) {
+    return { kind: "session", message: "로그인 후 저장한 정책을 확인할 수 있습니다." };
+  }
+  return {
+    kind,
+    message: kind === "load"
+      ? "잠시 후 다시 불러와 주세요."
+      : "목록을 다시 불러온 뒤 저장 상태를 확인해 주세요.",
+  };
+}
 
 export default function BookmarksPage() {
   const [page, setPage] = useState(1);
   const [result, setResult] = useState<PolicyBookmarkPage | null>(null);
   const [loading, setLoading] = useState(true);
   const [removingId, setRemovingId] = useState<number | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<BookmarkError | null>(null);
   const requestSequence = useRef(0);
   const headingRef = useRef<HTMLHeadingElement>(null);
 
@@ -27,15 +40,16 @@ export default function BookmarksPage() {
       const bookmarkPage = await apiFetch<PolicyBookmarkPage>(
         `/api/v1/me/bookmarks?page=${Math.max(targetPage - 1, 0)}&size=${PAGE_SIZE}`,
       );
-      if (requestSequence.current !== requestId) return;
+      if (requestSequence.current !== requestId) return false;
       setResult(bookmarkPage);
       const normalizedPage = bookmarkPage.page + 1;
       if (normalizedPage !== targetPage) setPage(normalizedPage);
+      return true;
     } catch (caught) {
-      if (requestSequence.current !== requestId) return;
-      setError(caught instanceof ApiError && caught.status === 401
-        ? "로그인 후 저장한 정책을 확인할 수 있습니다."
-        : "저장한 정책을 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.");
+      if (requestSequence.current !== requestId) return false;
+      setResult(null);
+      setError(bookmarkError(caught, "load"));
+      return false;
     } finally {
       if (requestSequence.current === requestId) setLoading(false);
     }
@@ -51,10 +65,9 @@ export default function BookmarksPage() {
     setError(null);
     try {
       await apiFetch<void>(`/api/v1/me/bookmarks/${policyId}`, { method: "DELETE" });
-      await loadBookmarks(page);
-      headingRef.current?.focus();
-    } catch {
-      setError("저장 해제에 실패했습니다. 잠시 후 다시 시도해 주세요.");
+      if (await loadBookmarks(page)) headingRef.current?.focus();
+    } catch (caught) {
+      setError(bookmarkError(caught, "remove"));
     } finally {
       setRemovingId(null);
     }
@@ -67,9 +80,12 @@ export default function BookmarksPage() {
         <h1 ref={headingRef} tabIndex={-1}>다시 보고 싶은 정책을<br />한곳에 모았습니다.</h1>
       </header>
 
-      {error && <FeedbackState error title="저장 정책을 확인해 주세요." description={error}>
-        <button className="primary compact" type="button" disabled={loading} onClick={() => void loadBookmarks(page)}>다시 불러오기</button>
-        <Link className="secondary-link" href="/auth?next=/bookmarks">로그인</Link>
+      {error && <FeedbackState error title={error.kind === "session" ? "다시 로그인해 주세요." : error.kind === "remove" ? "저장 해제를 확인하지 못했습니다." : "저장한 정책을 불러오지 못했습니다."} description={error.message}>
+        {error.kind === "session" ? (
+          <Link className="primary-link" href="/auth?next=/bookmarks">로그인</Link>
+        ) : (
+          <button className="primary compact" type="button" disabled={loading} onClick={() => void loadBookmarks(page)}>다시 불러오기</button>
+        )}
       </FeedbackState>}
       {result && !error && (
         <div className="list-heading" aria-live="polite">
@@ -78,7 +94,7 @@ export default function BookmarksPage() {
         </div>
       )}
 
-      {loading && !result ? (
+      {error ? null : loading && !result ? (
         <FeedbackState title="저장한 정책을 불러오고 있습니다." description="잠시만 기다려 주세요." />
       ) : result?.content.length ? (
         <div className="catalog-grid bookmark-grid" aria-busy={loading || removingId !== null} data-pending={loading ? "" : undefined}>
