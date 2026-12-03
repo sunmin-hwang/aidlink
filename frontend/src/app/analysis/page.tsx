@@ -1,12 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { AnalysisCard } from "../../components/AnalysisCard";
 import { apiFetch, ApiError } from "../../lib/api";
 import { paginationItems } from "../../lib/pagination";
 import { eligibilityLabel, REGION_OPTIONS } from "../../lib/policy-display";
-import { loadEffectiveProfile } from "../../lib/profile-storage";
+import { loadProfile, saveProfile } from "../../lib/profile-storage";
+import { FeedbackState } from "../../components/FeedbackState";
+import { analysisHref, readAnalysisLocation, initialAnalysisFilters as initialFilters, type AnalysisFilters, type AnalysisLocation } from "../../lib/analysis-links";
 import type {
   EligibilityAnalysisPage,
   EligibilityAnalysisSort,
@@ -23,42 +25,55 @@ const sortOptions: Array<{ value: EligibilityAnalysisSort; label: string }> = [
   { value: "name", label: "정책명 가나다순" },
 ];
 
-type AnalysisFilters = {
-  status: "" | EligibilityStatus;
-  category: string;
-  region: string;
-  sort: EligibilityAnalysisSort;
-};
-
-const initialFilters: AnalysisFilters = {
-  status: "",
-  category: "",
-  region: "",
-  sort: "recommended",
-};
+type AnalysisError = { kind: "profile" | "analysis" | "session"; message: string };
 
 export default function AnalysisPage() {
   const [profile, setProfile] = useState<UserProfile | null>(null);
-  const [loaded, setLoaded] = useState(false);
+  const [profileState, setProfileState] = useState<"loading" | "ready" | "missing">("loading");
   const [result, setResult] = useState<EligibilityAnalysisPage | null>(null);
   const [filters, setFilters] = useState<AnalysisFilters>(initialFilters);
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<AnalysisError | null>(null);
+  const [categories, setCategories] = useState<string[] | null>(null);
   const requestSequence = useRef(0);
+  const profileSequence = useRef(0);
+  const pending = useRef(false);
+  const lastAttempt = useRef({ page: 1, filters: initialFilters });
+  const resultsHeading = useRef<HTMLHeadingElement>(null);
+  const restoreAttempt = useRef<AnalysisLocation | null>(null);
 
-  useEffect(() => {
-    let active = true;
-    loadEffectiveProfile().then((resolved) => {
-      if (!active) return;
+  const loadInputProfile = useCallback(async () => {
+    const sequence = ++profileSequence.current;
+    setProfileState("loading");
+    setError(null);
+    try {
+      const serverProfile = await apiFetch<UserProfile>("/api/v1/me/profile");
+      if (sequence !== profileSequence.current) return;
+      const hasValues = Object.values(serverProfile).some(value => value !== null && value !== "");
+      const resolved = hasValues ? serverProfile : loadProfile();
+      if (hasValues) saveProfile(serverProfile);
       setProfile(resolved);
-      setLoaded(true);
-    });
-    return () => { active = false; };
+      setProfileState(resolved ? "ready" : "missing");
+    } catch (caught) {
+      if (sequence !== profileSequence.current) return;
+      setError(caught instanceof ApiError && caught.status === 401
+        ? { kind: "session", message: "로그인 후 맞춤 분석을 이용할 수 있습니다." }
+        : { kind: "profile", message: "프로필을 다시 불러와 주세요." });
+    }
   }, []);
 
-  async function loadAnalysis(targetPage: number, targetFilters: AnalysisFilters) {
-    if (!profile) return;
+  useEffect(() => {
+    restoreAttempt.current = readAnalysisLocation(window.location.search);
+    if (restoreAttempt.current) setFilters(restoreAttempt.current.filters);
+    void loadInputProfile();
+    return () => { profileSequence.current++; requestSequence.current++; };
+  }, [loadInputProfile]);
+
+  const loadAnalysis = useCallback(async (targetPage: number, targetFilters: AnalysisFilters, focusResults = false) => {
+    if (!profile || profileState !== "ready" || pending.current) return;
+    pending.current = true;
     const sequence = ++requestSequence.current;
+    lastAttempt.current = { page: targetPage, filters: { ...targetFilters } };
     setLoading(true);
     setError(null);
     const query = new URLSearchParams({
@@ -71,6 +86,7 @@ export default function AnalysisPage() {
     if (targetFilters.region) query.set("region", targetFilters.region);
 
     try {
+      window.history.replaceState(null, "", analysisHref(targetFilters, targetPage));
       const analysisPage = await apiFetch<EligibilityAnalysisPage>(
         `/api/v1/eligibility/analyze?${query}`,
         {
@@ -79,90 +95,114 @@ export default function AnalysisPage() {
           body: JSON.stringify({ profile }),
         },
       );
-      if (sequence === requestSequence.current) setResult(analysisPage);
+      if (sequence !== requestSequence.current) return;
+      setResult(analysisPage);
+      setCategories(analysisPage.categories);
+      window.history.replaceState(null, "", analysisHref(targetFilters, analysisPage.page + 1));
+      if (focusResults) resultsHeading.current?.focus();
     } catch (caught) {
       if (sequence !== requestSequence.current) return;
+      setResult(null);
       setError(caught instanceof ApiError && caught.status === 401
-        ? "로그인 후 자격 분석을 이용할 수 있습니다."
-        : "분석 결과를 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.");
+        ? { kind: "session", message: "로그인 후 맞춤 분석을 이용할 수 있습니다." }
+        : { kind: "analysis", message: "잠시 후 같은 조건으로 다시 시도해 주세요." });
     } finally {
+      pending.current = false;
       if (sequence === requestSequence.current) setLoading(false);
     }
-  }
+  }, [profile, profileState]);
+
+  useEffect(() => {
+    if (profileState !== "ready" || !restoreAttempt.current) return;
+    const target = restoreAttempt.current;
+    restoreAttempt.current = null;
+    void loadAnalysis(target.page, target.filters);
+  }, [profileState, loadAnalysis]);
 
   function updateFilter<Key extends keyof AnalysisFilters>(
     key: Key,
     value: AnalysisFilters[Key],
   ) {
+    if (pending.current) return;
     const nextFilters = { ...filters, [key]: value };
     setFilters(nextFilters);
-    if (result) void loadAnalysis(1, nextFilters);
+    if (categories !== null) void loadAnalysis(1, nextFilters);
   }
 
-  if (loaded && !profile) {
-    return (
-      <main className="page-shell shell"><div className="empty-state">
-        <h1>먼저 프로필을 입력해 주세요.</h1><p>모르는 항목은 비워두어도 탈락으로 판단하지 않고 추가 확인 정보로 남겨둡니다.</p>
-        <Link className="primary-link" href="/profile">프로필 입력하기</Link>
-      </div></main>
-    );
-  }
+  const recoveryTarget = restoreAttempt.current ?? (categories !== null ? lastAttempt.current : null);
+  const loginHref = `/auth?next=${encodeURIComponent(recoveryTarget ? analysisHref(recoveryTarget.filters, recoveryTarget.page) : "/analysis")}`;
 
   return (
-    <main className="page-shell shell">
+    <main className="page-shell shell analysis-page">
       <header className="page-heading heading-with-action">
         <div><span className="eyebrow">03 — MATCH</span><h1>내 조건과 맞는<br />정책을 확인하세요.</h1></div>
-        <button className="primary" type="button" disabled={!profile || loading} onClick={() => loadAnalysis(1, filters)}>{loading ? "분석 중…" : result ? "다시 분석" : "현재 조건 분석"}</button>
+        <div className="analysis-heading-actions">
+          <Link className="secondary-link" href="/profile">프로필 수정</Link>
+          <button className="primary" type="button" disabled={!profile || profileState !== "ready" || loading || error?.kind === "session"} onClick={() => loadAnalysis(1, filters)}>{loading ? "분석 중…" : categories !== null ? "다시 분석" : "현재 조건 분석"}</button>
+        </div>
       </header>
 
-      {error && <div className="error-banner">{error} {error.includes("로그인") && <Link href="/auth">로그인하기</Link>}</div>}
-      {result ? (
-        <>
+      {error && <FeedbackState error title={error.kind === "session" ? "다시 로그인해 주세요." : error.kind === "profile" ? "프로필을 불러오지 못했습니다." : "분석 결과를 불러오지 못했습니다."} description={error.message}>
+        {error.kind === "session" ? <Link className="primary-link" href={loginHref}>로그인</Link> : <button className="primary compact" type="button" disabled={loading} onClick={() => error.kind === "profile" ? void loadInputProfile() : void loadAnalysis(lastAttempt.current.page, lastAttempt.current.filters)}>다시 불러오기</button>}
+      </FeedbackState>}
+      {!error && profileState === "loading" && <FeedbackState title="프로필을 불러오고 있습니다." description="잠시만 기다려 주세요." />}
+      {!error && profileState === "missing" && <FeedbackState title="먼저 프로필을 입력해 주세요." description="모르는 항목은 비워두어도 됩니다.">
+        <Link className="primary-link" href="/profile">프로필 입력하기</Link>
+      </FeedbackState>}
+      {result && !error && (
           <div className="summary-grid analysis-summary">
             {statusOrder.map((status) => <article className={`summary ${status.toLowerCase()}`} key={status}><strong>{(result.summary[status] ?? 0).toLocaleString("ko-KR")}</strong><span>{eligibilityLabel(status)}</span></article>)}
           </div>
+      )}
 
+      {categories !== null && (
           <section className="analysis-controls" aria-label="맞춤 분석 필터와 정렬">
             <label>
               판정 상태
-              <select disabled={loading} value={filters.status} onChange={(event) => updateFilter("status", event.target.value as AnalysisFilters["status"])}>
+              <select disabled={loading || error?.kind === "session"} value={filters.status} onChange={(event) => updateFilter("status", event.target.value as AnalysisFilters["status"])}>
                 <option value="">전체 상태</option>
                 {statusOrder.map((status) => <option value={status} key={status}>{eligibilityLabel(status)}</option>)}
               </select>
             </label>
             <label>
               분야
-              <select disabled={loading} value={filters.category} onChange={(event) => updateFilter("category", event.target.value)}>
+              <select disabled={loading || error?.kind === "session"} value={filters.category} onChange={(event) => updateFilter("category", event.target.value)}>
                 <option value="">전체 분야</option>
-                {result.categories.map((category) => <option value={category} key={category}>{category}</option>)}
+                {filters.category && !categories.includes(filters.category) && <option value={filters.category}>{filters.category}</option>}
+                {categories.map((category) => <option value={category} key={category}>{category}</option>)}
               </select>
             </label>
             <label>
               지역
-              <select disabled={loading} value={filters.region} onChange={(event) => updateFilter("region", event.target.value)}>
+              <select disabled={loading || error?.kind === "session"} value={filters.region} onChange={(event) => updateFilter("region", event.target.value)}>
                 <option value="">전체 지역</option>
                 {REGION_OPTIONS.map((option) => <option value={option.value} key={option.value}>{option.label}</option>)}
               </select>
             </label>
             <label>
               정렬
-              <select disabled={loading} value={filters.sort} onChange={(event) => updateFilter("sort", event.target.value as EligibilityAnalysisSort)}>
+              <select disabled={loading || error?.kind === "session"} value={filters.sort} onChange={(event) => updateFilter("sort", event.target.value as EligibilityAnalysisSort)}>
                 {sortOptions.map((option) => <option value={option.value} key={option.value}>{option.label}</option>)}
               </select>
             </label>
           </section>
+      )}
 
-          <div className="list-heading">
-            <strong>{result.totalElements.toLocaleString("ko-KR")}개 분석 결과</strong>
+      {loading && !result && !error && <FeedbackState title="정책 조건을 비교하고 있습니다." description="잠시만 기다려 주세요." />}
+      {result && !error && <>
+          <div className="list-heading" aria-live="polite">
+            <h2 ref={resultsHeading} tabIndex={-1}>{result.totalElements.toLocaleString("ko-KR")}개 분석 결과</h2>
             <span>{result.totalPages > 0 ? `${result.page + 1} / ${result.totalPages} 페이지` : "검색 결과 없음"}</span>
           </div>
 
           {result.content.length > 0 ? (
-            <div className="policy-list analysis-list" data-pending={loading ? "" : undefined}>
+            <div className="policy-list analysis-list" aria-busy={loading} data-pending={loading ? "" : undefined}>
               {result.content.map((analysis) => <AnalysisCard analysis={analysis} open={analysis.eligibilityStatus === "NEAR_MISS"} key={analysis.policyId} />)}
             </div>
           ) : (
-            <div className="empty-state compact-empty"><h2>조건에 맞는 분석 결과가 없습니다.</h2><p>판정 상태나 분야, 지역 필터를 바꿔보세요.</p></div>
+            <FeedbackState title="조건에 맞는 분석 결과가 없습니다." description="판정 상태나 분야, 지역 필터를 바꿔보세요.">
+              <button className="primary compact" type="button" disabled={loading} onClick={() => { setFilters(initialFilters); void loadAnalysis(1, initialFilters); }}>필터 초기화</button>
+            </FeedbackState>
           )}
 
           {result.totalPages > 1 && (
@@ -170,14 +210,14 @@ export default function AnalysisPage() {
               {result.first ? (
                 <span className="pagination-direction disabled" aria-disabled="true">← 이전</span>
               ) : (
-                <button className="pagination-direction" disabled={loading} type="button" onClick={() => loadAnalysis(result.page, filters)}>← 이전</button>
+                <button className="pagination-direction" disabled={loading} type="button" onClick={() => loadAnalysis(result.page, filters, true)}>← 이전</button>
               )}
               <div className="pagination-pages">
                 {paginationItems(result.page + 1, result.totalPages).map((item) => typeof item === "number" ? (
                   item === result.page + 1 ? (
                     <span className="pagination-page current" aria-current="page" key={item}>{item}</span>
                   ) : (
-                    <button aria-label={`${item}페이지로 이동`} className="pagination-page" disabled={loading} key={item} type="button" onClick={() => loadAnalysis(item, filters)}>{item}</button>
+                    <button aria-label={`${item}페이지로 이동`} className="pagination-page" disabled={loading} key={item} type="button" onClick={() => loadAnalysis(item, filters, true)}>{item}</button>
                   )
                 ) : (
                   <span className="pagination-ellipsis" aria-hidden="true" key={item}>…</span>
@@ -186,14 +226,12 @@ export default function AnalysisPage() {
               {result.last ? (
                 <span className="pagination-direction disabled" aria-disabled="true">다음 →</span>
               ) : (
-                <button className="pagination-direction" disabled={loading} type="button" onClick={() => loadAnalysis(result.page + 2, filters)}>다음 →</button>
+                <button className="pagination-direction" disabled={loading} type="button" onClick={() => loadAnalysis(result.page + 2, filters, true)}>다음 →</button>
               )}
             </nav>
           )}
-        </>
-      ) : (
-        <div className="empty-state compact-empty"><h2>아직 분석 결과가 없습니다.</h2></div>
-      )}
+        </>}
+      {!result && !loading && !error && profileState === "ready" && <FeedbackState title="아직 분석 결과가 없습니다." description="" />}
     </main>
   );
 }
