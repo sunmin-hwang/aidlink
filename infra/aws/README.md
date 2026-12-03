@@ -9,7 +9,9 @@
 - Terraform 상태는 비공개·암호화·버전 관리 S3와 잠금 파일로 관리한다. `backend.hcl`, tfvars, plan, 상태와 비밀번호는 Git에 넣지 않는다. S3 상태에도 비밀번호가 포함될 수 있으므로 접근을 제한한다.
 - RDS는 7일 자동 백업·삭제 보호·최종 스냅샷을 사용한다. `prevent_destroy`를 해제하는 작업은 별도 검토한다. 기본 VPC 서브넷을 사용하며 전용 private subnet을 만든 구성은 아니다.
 - 운영 키는 서버 `/opt/aidlink/.env.aws`에 두고 권한을 `600`으로 설정한다. DB URL/사용자/비밀번호, 정부24 키, 서비스 도메인 등을 지정한다. 프론트 및 이미지 빌드에 비밀키를 전달하지 않는다.
-- 초기 복원·검증 동안 `AIDLINK_GOV24_SCHEDULING_ENABLED=false`로 유지하고 최종 전환 후 `true`로 설정한다. 한국 시간 `03:00`이 기준이다. 현재 운영의 임시 회원가입 차단도 유지한다.
+- 초기 복원·검증 동안 `AIDLINK_GOV24_SCHEDULING_ENABLED=false`로 유지하고 수집 준비 후 `true`로 설정한다. 한국 시간 `03:00`이 기준이다. 새 서버의 회원가입은 기본 차단이며 SMTP 인증을 준비한 뒤 연다.
+
+교수님/타인 새 배포의 순서와 입력표는 루트 [README](../../README.md)를 따른다. 서버 수동 환경변수는 [.env.aws.example](../../.env.aws.example)를 복사한 `.env.aws` 하나로 통합한다. 새 DB 최초 로그인은 명시적인 bootstrap 관리자 생성으로 준비하고, 생성 후 활성화 값을 false로 되돌리고 비밀번호를 비워 backend를 재생성한다. 기존 사용자와 같은 이메일을 초기화 대상으로 사용하지 않는다.
 
 ## Actions 최적화
 
@@ -42,7 +44,7 @@
 
 `docker-compose.aws-monitoring.yml`은 앱과 별도 Compose 프로젝트로 Prometheus·Grafana·Loki·Alloy를 실행한다. Tempo는 제외하고 앱의 JSON 로그 드라이버는 유지한다. Alloy는 지정한 backend/frontend/Caddy JSON 파일만 읽기 전용으로 수집하며 Docker 소켓은 마운트하지 않는다. Prometheus는 60초마다 내부 메트릭을 수집하며 2일 또는 256MB의 TSDB 보관 정책을 사용한다. WAL·임시 파일은 별도 공간을 사용할 수 있다. 메모리 상한은 Prometheus 128MiB, Grafana 256MiB, Loki 192MiB, Alloy 128MiB로 합계 704MiB다. CPU 상한은 각각 0.25, 0.25, 0.40, 0.20이다. Loki 로그 보관은 compactor를 켜서 24시간으로 설정했으며 비동기 삭제라 정확한 디스크 용량 상한은 아니다.
 
-서버 `/opt/aidlink/.env.monitoring`에 `GRAFANA_ADMIN_PASSWORD`를 지정하고 권한을 600으로 제한한다. 최초 실행 시 생성할 관리자 암호이므로 기존 Grafana 볼륨의 암호를 이 파일 수정만으로 바꿀 수는 없다. 이 파일이 없으면 Actions 배포에서 모니터링 시작을 건너뛴다. 배포 스크립트는 앱 교체 후 현재 JSON 로그 경로를 `.env.monitoring-targets`에 생성한다. 이 파일도 Git에 넣지 않는다. Alloy는 처음 추적하는 파일의 끝에서 시작하므로 도입 전 로그 전체를 재수집하지 않으며 기존 위치 정보는 볼륨에 보존한다. 수동 시작은 `bash /opt/aidlink/infra/aws/deploy-monitoring.sh`이다.
+서버 `/opt/aidlink/.env.aws`에 `AIDLINK_MONITORING_ENABLED=true`와 `GRAFANA_ADMIN_PASSWORD`를 지정하고 권한을 600으로 제한한다. 최초 실행 시 생성할 관리자 암호이므로 기존 Grafana 볼륨의 암호를 이 파일 수정만으로 바꿀 수는 없다. `false`이면 시작/갱신을 건너뛰며 이미 실행 중인 컨테이너를 자동 중단하지 않는다. 기존 서버는 새 활성화 항목이 없을 때만 과거 `.env.monitoring`을 계속 사용한다. 통합하려면 기존 암호를 `.env.aws`로 옮기고 활성화 값을 명시한다. 기존 파일과 서버 설정은 자동 삭제/변경하지 않는다. 배포 스크립트는 앱 교체 후 현재 JSON 로그 경로를 `.env.monitoring-targets`에 생성한다. 이 파일도 Git에 넣지 않는다. Alloy는 처음 추적하는 파일의 끝에서 시작하므로 도입 전 로그 전체를 재수집하지 않으며 기존 위치 정보는 볼륨에 보존한다. 수동 시작은 `bash /opt/aidlink/infra/aws/deploy-monitoring.sh`이다.
 
 Grafana·Prometheus는 서버 loopback에만 열리며 Caddy와 보안 그룹에는 공개 경로를 추가하지 않는다. 유지보수 PC에서 아래 터널을 유지하고 `http://localhost:13002`로 접속한다. 로그인 이름은 `admin`이며 암호는 서버 환경 파일에서 확인한다.
 
@@ -56,7 +58,7 @@ ssh -i YOUR_PRIVATE_KEY -N -L 13002:127.0.0.1:13002 ubuntu@YOUR_EC2_IP
 
 ```bash
 cd /opt/aidlink
-docker compose --env-file .env.monitoring -f docker-compose.aws-monitoring.yml stop
+docker compose --env-file .env.aws -f docker-compose.aws-monitoring.yml stop
 ```
 
 GitHub 표준 ARM runner: https://docs.github.com/en/actions/reference/runners/github-hosted-runners

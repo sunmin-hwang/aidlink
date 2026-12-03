@@ -4,7 +4,39 @@ AIDLINK는 공공지원 정책을 검색하고 사용자 프로필과 정책 조
 
 현재 운영 주소는 **https://aidlink.duckdns.org** 입니다. 아래 절차로 별도 서비스를 만들 때는 본인 도메인과 새 DB를 사용합니다. 기존 운영 계정의 Terraform 상태·환경 변수·DB를 재사용하지 않습니다.
 
-작성 기준: 2026-11-25. 실제 배포 파일은 `infra/aws/terraform/`, `docker-compose.aws-lean.yml`, `.github/workflows/deploy-aws.yml`입니다. 현재 구성은 AWS 크레딧을 사용할 수 있지만 **항상 무료인 구성은 아닙니다.**
+작성 기준: 2026-12-03. 실제 배포 파일은 `infra/aws/terraform/`, `docker-compose.aws-lean.yml`, `.github/workflows/deploy-aws.yml`입니다. 현재 구성은 AWS 크레딧을 사용할 수 있지만 **항상 무료인 구성은 아닙니다.**
+
+## 기말 제출물과 설정 파일
+
+교수님이 별도 AWS 계정에 배포하는 경우를 기준으로 합니다. 직접 작성하는 **서버 환경변수는 `.env.aws` 하나**이며 앱·메일·모니터링 설정을 함께 관리합니다. [통합 예시](.env.aws.example)를 복사해 사용합니다. 로컬 개발용 `.env`나 `frontend/.env`를 추가로 준비할 필요는 없습니다.
+
+| 준비할 파일/설정 | 위치와 작성 주체 |
+| --- | --- |
+| `.env.aws` | 서버 `/opt/aidlink/`. 새 RDS·도메인·선택 기능 값을 입력 |
+| `production.tfvars` | 인프라를 새로 만들 때만 사용. [예시](infra/aws/terraform/terraform.tfvars.example)를 복사해 본인 계정·SSH·DB 설정 입력 |
+| `backend.hcl` | 인프라를 새로 만들 때만 사용. 아래 4절에 따라 본인 Terraform 상태용 S3 지정 |
+| GitHub 설정 | Fork의 `AWS_DEPLOY_ENABLED` 변수·`production` 환경·배포 runner 설정 |
+| `.env.images`, `.env.monitoring-targets` | 배포 스크립트가 자동 생성. 제출하거나 직접 작성할 필요 없음 |
+
+**제출함:** GitHub 링크·제출 커밋 SHA·`.env.aws`를 함께 전달합니다. 인프라 준비는 이 README와 기존 `terraform.tfvars.example`을 참고하며 별도 예시 문서를 추가하지 않습니다. 아직 교수님 AWS 주소/DB가 정해지지 않았다면 해당 칸은 `YOUR_...`로 남기고, 생성 후 채워야 한다고 표시합니다. API/메일 사용을 위한 자격 증명을 제공할 경우 제출용으로 따로 발급하고 제출함으로 전달합니다. 기존 운영 DB 비밀번호·AWS 로그인 자격 증명·SSH 개인키·운영 DB 백업은 포함하지 않습니다. `.env.aws` 실제 값은 Git에 올리지 않습니다.
+
+이 안내는 새 AWS 서버를 만드는 경로입니다. 이미 준비된 서버를 쓰는 경우에는 ARM64 Linux·Docker/Compose·PostgreSQL17·HTTPS 도메인 조건을 확인한 뒤 인프라 생성 절차를 건너뛸 수 있습니다. 현재 실행 이미지는 ARM64 전용입니다.
+
+### 환경변수 입력 범위
+
+| 확인할 기능 | `.env.aws`에 입력할 항목 |
+| --- | --- |
+| 기본 실행 | `AIDLINK_DOMAIN`, `AIDLINK_DB_URL`, `AIDLINK_DB_USERNAME`, `AIDLINK_DB_PASSWORD` |
+| 최초 로그인 계정 | `AIDLINK_BOOTSTRAP_ADMIN_ENABLED/EMAIL/PASSWORD` — 새 DB에서 1회만 사용 |
+| 실제 정책 수집 | `AIDLINK_GOV24_SERVICE_KEY`, `AIDLINK_GOV24_SCHEDULING_ENABLED` |
+| 원문 링크 점검 | `AIDLINK_LINK_CHECK_SCHEDULING_ENABLED` 및 필요 시 `CRON`, `BATCH_SIZE` |
+| 가입·재설정·이메일 변경 메일 | `AIDLINK_SMTP_*`, `AIDLINK_ACCOUNT_MAIL_*`, `AIDLINK_MAIL_*`; 가입을 열 때 `AIDLINK_REGISTRATION_ENABLED=true` |
+| 브리핑 메일 | 공통 SMTP와 `AIDLINK_BRIEFING_MAIL_*`; 웹/PDF와 실제 메일 발송은 구분 |
+| 모니터링 | `AIDLINK_MONITORING_ENABLED=true`, `GRAFANA_ADMIN_PASSWORD` |
+
+기본값은 외부 메일·수집·링크 점검·모니터링·초기 계정 생성을 끈 상태입니다. 외부 API/SMTP 없이도 샘플 정책과 새로 만든 계정으로 기본 웹 흐름을 확인할 수 있습니다. 새 DB는 운영 DB의 전체 정책·사용자·구독 권한을 포함하지 않으며, 초기 관리자 생성만으로 브리핑 구독 권한까지 부여되는 것은 아닙니다. OpenAI 자동 처리·Redis·OTLP는 AWS lean 실행에서 비활성화되어 있습니다.
+
+정책 수집 키는 공공데이터포털, 메일 키는 Resend 등의 SMTP 제공자에서 준비합니다. 수신자 제한·발신 주소 설정은 아래 메일 절차를 따릅니다. 비밀번호/API 키에 `$`·`#`가 있으면 dotenv의 작은따옴표로 감쌉니다. 예: `AIDLINK_DB_PASSWORD='your-value'`. 환경 파일은 Bash로 `source`하지 않고 Docker Compose의 `--env-file`로 읽습니다.
 
 ## 1. 배포 구조
 
@@ -53,7 +85,7 @@ RDS는 `publicly_accessible=false`이며 전용 private subnet을 새로 만드�
 - Git, AWS CLI v2, Terraform 1.10 이상, OpenSSH. S3 잠금 파일을 쓰므로 이 안내에서는 Terraform 1.10 이상을 사용합니다.
 - 정부24 실제 데이터 수집 시 공공데이터포털 OpenAPI 인증키.
 
-아래 터미널 예시는 **Bash 기준**입니다. Windows에서는 WSL의 Bash에서 실행할 수 있습니다. AWS CLI 인증과 SSH 키는 명령을 실행하는 환경 안에서 준비합니다. Docker·Java·Node.js는 로컬에 설치하지 않아도 Actions로 빌드할 수 있습니다.
+아래 터미널 예시는 **Bash 기준**입니다. Windows에서는 Ubuntu 등 사용자가 설치한 WSL 배포판의 Bash에서 실행할 수 있습니다. Docker Desktop 내부용 WSL 배포판은 작업 터미널로 사용하지 않습니다. AWS CLI 인증과 SSH 키는 명령을 실행하는 환경 안에서 준비합니다. Docker·Java·Node.js는 로컬에 설치하지 않아도 Actions로 빌드할 수 있습니다.
 
 EC2 실행, EBS, RDS 실행·저장소, 공인 IPv4, S3 등에 비용이 발생할 수 있습니다. 크레딧 잔액·만료일과 서비스별 무료 혜택은 **본인 계정의 Billing에서 확인**합니다. EC2를 정지해도 EBS·Elastic IP·RDS 등 남은 리소스의 비용이 모두 중단되는 것은 아닙니다.
 
@@ -71,6 +103,7 @@ cd aidlink
 AWS CLI는 본인의 SSO·로그인 방식에 맞게 인증합니다. 예를 들어 `aws login`을 사용하는 계정은 다음과 같이 실행합니다.
 
 ```bash
+export AWS_REGION=ap-northeast-2
 aws login --profile aidlink
 aws sts get-caller-identity --profile aidlink
 # 현재 터미널에 임시 자격 증명을 전달합니다. 출력값을 문서·로그에 복사하지 않습니다.
@@ -96,7 +129,7 @@ Terraform으로 만들 앱 인프라와 별도로, 상태를 저장할 S3 버킷
 3. 기본 암호화(SSE-S3 등)와 버킷 버전 관리를 활성화합니다.
 4. Terraform 실행 주체에 해당 상태 경로 읽기·쓰기와 잠금 파일 생성·삭제 권한을 부여합니다.
 
-`infra/aws/terraform/backend.hcl`을 로컬에서 만듭니다.
+`infra/aws/terraform/backend.hcl`을 로컬에서 만들고 아래 내용을 본인 S3 값으로 수정합니다.
 
 ```hcl
 bucket       = "YOUR_UNIQUE_AIDLINK_TFSTATE"
@@ -110,7 +143,7 @@ use_lockfile = true
 
 ## 5. EC2와 RDS 생성
 
-`infra/aws/terraform/production.tfvars`를 만들고 본인의 값을 입력합니다.
+`cp infra/aws/terraform/terraform.tfvars.example infra/aws/terraform/production.tfvars`로 복사한 뒤 본인의 값을 입력합니다. 기본 VPC와 서울 기본 서브넷이 없는 계정은 먼저 해당 네트워크를 준비해야 합니다.
 
 ```hcl
 aws_profile       = null
@@ -159,12 +192,20 @@ Docker 소켓 권한 오류가 나면 로그아웃 후 다시 SSH로 접속합�
 
 ## 6. 서버 환경 변수와 도메인 준비
 
-서버에서 환경 파일을 만듭니다. 다음 명령은 **EC2 안에서** 실행합니다.
+로컬 저장소에서 통합 예시를 복사해 값을 채웁니다. 제출받은 `.env.aws`가 있다면 새 인프라 값이 모두 반영됐는지 확인한 후 같은 위치에 전송합니다.
 
 ```bash
-cd /opt/aidlink
+cp .env.aws.example .env.aws
+chmod 600 .env.aws
+# 편집기로 .env.aws의 도메인·DB·초기 검수 계정 등 필요한 값을 입력
+scp -i ~/.ssh/aidlink .env.aws ubuntu@YOUR_EC2_PUBLIC_IP:/opt/aidlink/.env.aws
+```
+
+서버에서는 다음을 확인합니다. 아래 명령은 **EC2 안에서** 실행합니다.
+
+```bash
 umask 077
-nano .env.aws
+chmod 600 /opt/aidlink/.env.aws
 ```
 
 최소 입력 내용:
@@ -176,18 +217,33 @@ AIDLINK_DB_USERNAME=aidlink_admin
 AIDLINK_DB_PASSWORD=YOUR_RDS_PASSWORD
 AIDLINK_GOV24_SERVICE_KEY=
 AIDLINK_GOV24_SCHEDULING_ENABLED=false
-AIDLINK_GOV24_DAILY_TIME=03:00
-```
-
-```bash
-chmod 600 /opt/aidlink/.env.aws
 ```
 
 - `AIDLINK_DOMAIN`은 `https://`나 경로 없이 호스트 이름만 입력합니다.
 - DB URL은 Terraform의 `jdbc_url` 출력과 일치시킵니다. 비밀번호는 URL에 넣지 않습니다.
 - 정부24 키는 실제 수집을 준비한 뒤 넣을 수 있습니다.
 - 공개 프론트엔드 변수나 GitHub 코드·Actions 로그에 DB 비밀번호와 API 키를 넣지 않습니다.
-- 경량 Compose가 JVM, DB 풀, Secure Cookie와 동일 출처 API 구성을 설정합니다. `.env.aws.example`의 전체 모니터링용 항목은 경량 배포의 필수 입력이 아닙니다.
+- 경량 Compose가 JVM, DB 풀, Secure Cookie·동일 출처 API·공개 계정 링크 URL·03:00 수집 시각을 설정합니다. 이 값들을 환경 파일에서 중복 지정하지 않습니다.
+
+### 새 DB의 최초 로그인 계정
+
+새 DB에는 기본 사용자나 공용 비밀번호가 없습니다. 메일 없이 최초 검수를 하려면 **본인 새 DB에서만** `.env.aws`에 아래 값을 지정해 최초 배포합니다.
+
+```dotenv
+AIDLINK_BOOTSTRAP_ADMIN_ENABLED=true
+AIDLINK_BOOTSTRAP_ADMIN_EMAIL=YOUR_TEST_LOGIN_EMAIL
+AIDLINK_BOOTSTRAP_ADMIN_PASSWORD='YOUR_UNIQUE_PASSWORD_AT_LEAST_12_CHARACTERS'
+```
+
+최초 기동이 완료되면 같은 파일의 `ENABLED=false`로 바꾸고 `PASSWORD=`를 비운 뒤 backend를 재생성합니다.
+
+```bash
+cd /opt/aidlink
+docker compose --env-file .env.aws --env-file .env.images -f docker-compose.aws-lean.yml up -d --no-build --force-recreate backend
+bash infra/aws/deploy-monitoring.sh
+```
+
+그 뒤 HTTPS `/auth`에서 지정한 이메일·비밀번호로 로그인합니다. 이 초기화 옵션을 계속 켜면 기동 때마다 해당 이메일의 비밀번호를 다시 설정하며 기존 계정도 관리자로 변경하므로, 생성 후에는 반드시 끕니다. 일반 사용자 가입은 SMTP 설정과 이메일 인증을 준비한 뒤 별도로 엽니다.
 
 DuckDNS 대시보드에서 본인 서브도메인의 IPv4를 Terraform의 `public_ip`로 바꾸고 저장합니다. 별도 DNS 서비스라면 도메인의 A 레코드를 같은 IP로 설정합니다. 사용하지 않는 AAAA 레코드가 다른 서버를 가리키지 않는지도 확인합니다.
 
@@ -243,6 +299,27 @@ GitHub Runners 목록에서 **Idle / Online** 상태를 확인합니다. runner�
 | `infra/aws/deploy.sh` | 교체, 상태 검사, 실패 시 이전 이미지 복구 |
 
 새 DB는 최초 백엔드 실행 때 Flyway가 스키마와 샘플 데이터를 준비합니다. 별도로 테이블을 수동 생성하지 않습니다. 앱을 재배포해도 RDS 데이터는 유지됩니다.
+
+### 선택: 같은 환경 파일로 모니터링 시작
+
+`.env.aws`의 `AIDLINK_MONITORING_ENABLED=true`와 `GRAFANA_ADMIN_PASSWORD`를 설정하면 Actions가 Grafana·Prometheus·Loki·Alloy를 함께 시작합니다. 별도 `.env.monitoring` 파일은 만들지 않습니다. 최초 배포 후 직접 시작할 때는 EC2에서 `bash /opt/aidlink/infra/aws/deploy-monitoring.sh`를 실행합니다. 비밀번호는 Grafana 볼륨을 처음 만들 때 적용되며, 파일 수정만으로 기존 Grafana 계정 암호가 변경되지는 않습니다.
+
+유지보수 PC에서 SSH 터널을 유지하고 `http://localhost:13002`로 접속합니다. Grafana 로그인 이름은 `admin`입니다.
+
+```bash
+ssh -i ~/.ssh/aidlink -N -L 13002:127.0.0.1:13002 ubuntu@YOUR_EC2_PUBLIC_IP
+```
+
+메트릭은 2일/256MB, Loki 로그는 24시간 보관 설정입니다. 모니터링 포트는 외부 공개하지 않습니다. 앱 컨테이너를 수동 재생성하면 로그 경로도 바뀌므로 이후 `deploy-monitoring.sh`를 다시 실행합니다.
+
+`AIDLINK_MONITORING_ENABLED=false`는 이후 배포에서 모니터링 시작/갱신을 건너뛰며 이미 실행 중인 컨테이너를 중단하지 않습니다. 중단하려면 볼륨을 유지한 채 EC2에서 다음을 실행합니다.
+
+```bash
+cd /opt/aidlink
+docker compose --env-file .env.aws -f docker-compose.aws-monitoring.yml stop
+```
+
+기존 서버는 `.env.aws`에 새 활성화 항목이 없을 때만 과거 `.env.monitoring`을 계속 읽습니다. 통합하려면 기존 Grafana 암호를 `.env.aws`로 옮기고 활성화 값을 명시한 후 스크립트를 실행합니다. 기존 파일 삭제나 운영 설정 변경은 자동으로 수행하지 않습니다.
 
 ## 9. 배포 결과 확인
 
@@ -340,6 +417,8 @@ DB 백업은 사용자 결정에 따라 **자동 삭제하지 않고 보존**합
 
 ## 가입 이메일 인증 개발·Resend 설정
 
+이 절의 루트 `.env`는 개발 로컬용입니다. AWS에서는 같은 메일 변수를 앞서 준비한 `/opt/aidlink/.env.aws`에 작성합니다.
+
 로컬 서비스는 Docker의 `http://localhost:3000` 한 곳에서 로그인·가입 인증·브리핑·PDF를 사용합니다. 브라우저의 `/api` 요청은 프런트가 내부 백엔드로 전달하며 `NEXT_PUBLIC_API_BASE_URL` 기본값은 빈 값입니다. 백엔드는 호스트 loopback8080에서 확인할 수 있고 앱 포트3000/8080은 loopback에만 바인딩합니다. 별도 시험용3004/18084 서버는 필요하지 않습니다.
 
 현재 실행 설정의 기준은 Git 제외 루트 `.env`입니다. 초기 Resend 준비 파일 `.env.resend.local`에 입력한 SMTP 키·허용 주소를 이 파일로 통합한 뒤 사용하며, 준비 파일은 Docker가 자동으로 읽지 않습니다. 실제 자격 증명·수신 주소를 예시 파일이나 Git에 넣지 않습니다. 계정 발송과 브리핑 발송/worker는 별도 게이트이며, 브리핑은 주소 확인·테스트 구독·건별 수신 동의가 있어야 합니다.
@@ -368,7 +447,7 @@ AIDLINK_SMTP_STARTTLS=true
 
 Resend 기본 발신 도메인은 가입한 본인 이메일 수신 시험용입니다. 다른 수신자에게 보내기 전 소유 발신 도메인을 인증해야 합니다. 기본 테스트 모드에서는 수신 허용 목록을 설정해야 하며 비어 있으면 모두 차단합니다. 계정 발송 허용과 브리핑 발송·예약 허용은 각각 별도로 켭니다. SMTP 접수는 실제 수신함 도착을 보장하지 않으며 HTTP API idempotency·웹훅 전달 추적을 구현한 것으로 보지 않습니다.
 
-로컬 검증은 격리 PostgreSQL과 Mailpit(외부 전송 없음)에서 수행합니다. CI의 `AIDLINK_SIGNUP_DB_TEST=true`가 가입 인증 PostgreSQL 테스트를 활성화합니다. 테스트 SMTP는 localhost:11025, Mailpit 조회는 localhost:18025를 사용합니다. 운영 가입 재개·키 배치·DNS 변경·외부 발송은 별도 진행합니다.
+개발 로컬 검증은 기존 Docker의 PostgreSQL과 Mailpit(외부 전송 없음)을 사용합니다. CI의 `AIDLINK_SIGNUP_DB_TEST=true`가 CI PostgreSQL 기반 가입 인증 테스트를 활성화하며, CI의 테스트 SMTP는 localhost:11025, Mailpit 조회는 localhost:18025를 사용합니다. 새 AWS 서버의 외부 메일 시험은 수신 주소와 발송 범위를 확인한 뒤 진행합니다.
 
 Resend SMTP 중복 방지에는 `Resend-Idempotency-Key` 헤더를 보냅니다. 가입 인증은 메일 요청별 무작위 UUID, 브리핑 인증은 목적과 코드별 식별자, PDF는 발송 요청 UUID를 사용합니다. 제공자의 24시간 중복 방지는 서버 DB의 장기 중복 방지·취소·UNKNOWN 상태 처리를 대체하지 않습니다. 외부 Resend의 실제 헤더 처리와 수신 여부는 별도 검증 대상입니다.
 
@@ -406,3 +485,16 @@ AIDLINK_BRIEFING_MAIL_FROM=noreply@notify.example.com
 | 느린 응답·메모리 부족 | `docker stats`, `free -h`, DB 연결 대기·쿼리와 EC2 CPU Credit 확인 |
 
 운영 종료 시 먼저 DB를 백업합니다. 이 Terraform에는 EC2·RDS `prevent_destroy`와 RDS 삭제 보호가 있으므로 일반 `terraform destroy`로 바로 지워지지 않습니다. 보관할 스냅샷과 상태를 확인한 후 보호 해제와 제거 계획을 검토합니다. 앱 컨테이너를 중지하는 것만으로 AWS 리소스 비용이 종료되지는 않습니다. 남은 EIP·EBS·RDS·스냅샷·S3와 runner 등록도 확인합니다.
+
+## 설정 변경 검증
+
+앱/DB를 시작하지 않고 예시 설정을 해석하고 스크립트의 신규·기존 설정 경로를 검사합니다. Python3·Docker Compose와 Bash가 필요합니다. Bash 검사에서는 Docker/curl을 시험용 명령으로 대체하며, DB나 실행 중인 서비스에 접근하지 않습니다.
+
+```bash
+bash infra/aws/tests/deploy-monitoring-test.sh
+python3 infra/aws/tests/compose-config-test.py
+```
+
+이 검사는 새 AWS 계정에서의 실제 인프라 생성·메일 발송·전체 기능 검증을 대신하지 않습니다.
+
+공식 참고: [AWS 임시 자격 증명 내보내기](https://docs.aws.amazon.com/cli/latest/reference/configure/export-credentials.html), [Terraform S3 상태와 잠금](https://developer.hashicorp.com/terraform/language/backend/s3), [GitHub runner 선택](https://docs.github.com/en/actions/how-tos/write-workflows/choose-where-workflows-run/choose-the-runner-for-a-job), [Docker dotenv 입력 규칙](https://docs.docker.com/compose/how-tos/environment-variables/variable-interpolation/).
