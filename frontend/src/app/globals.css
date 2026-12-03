@@ -2947,6 +2947,9 @@ select:focus {
   .email-change-card { animation: none; }
 }
 .withdrawal-notes { padding-left: 1.4rem; line-height: 1.8; }
+.profile-withdrawal { display: flex; justify-content: flex-end; padding-top: 28px; }
+.profile-withdrawal a { display: inline-flex; min-height: 44px; align-items: center; padding: 8px 12px; color: var(--muted); font-size: .85rem; text-underline-offset: 4px; }
+.profile-withdrawal a:hover { color: var(--red); }
 .consent-row { display: flex; align-items: flex-start; gap: .6rem; line-height: 1.6; }
 .email-change-panel .consent-row input, .recovery-shell .consent-row input { width: 1.1rem; min-width: 1.1rem; margin-top: .25rem; }
 

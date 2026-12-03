@@ -96,7 +96,6 @@ export default function BriefingsPage() {
     <div aria-live="polite">{access === null && !error ? <p>구독 권한을 확인하고 있습니다.</p> : null}</div>
     {access === false && <section className="empty-state">
       <h2>맞춤 브리핑은 구독 기능입니다.</h2>
-      <p>현재 이용 권한이 있는 계정만 사용할 수 있습니다.</p>
       <Link href="/policies">무료 정책 검색 이용하기</Link>
     </section>}
     {access === true && <>
