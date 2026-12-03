@@ -12,6 +12,7 @@ import type { PolicySearchPage, PolicySearchSort } from "../../lib/types";
 import { paginationItems } from "../../lib/pagination";
 import { PolicySummaryCard } from "../../components/PolicySummaryCard";
 import { FeedbackState } from "../../components/FeedbackState";
+import { fetchPolicyCategories } from "../../lib/policy-categories";
 import { POLICY_FILTER_NAMES as FILTER_NAMES, firstSearchValue as first, policiesHref } from "../../lib/policy-search-links";
 
 export const dynamic = "force-dynamic";
@@ -49,18 +50,6 @@ async function loadPolicies(params: Record<string, string | string[] | undefined
   }
 }
 
-async function loadCategories(): Promise<string[] | null> {
-  try {
-    const response = await fetch(`${serverApiBaseUrl}/api/v1/policies/categories`, { cache: "no-store", signal: AbortSignal.timeout(8000) });
-    if (!response.ok) return null;
-    const categories: unknown = await response.json();
-    return Array.isArray(categories) && categories.every(value => typeof value === "string" && value.trim())
-      ? categories : null;
-  } catch {
-    return null;
-  }
-}
-
 function parseRequestedPage(value: string): number {
   if (!/^\d+$/.test(value)) return 1;
   const parsed = Number.parseInt(value, 10);
@@ -74,7 +63,7 @@ function selectedSort(value: string): string {
 export default async function PoliciesPage({ searchParams }: { searchParams: SearchParams }) {
   const params = await searchParams;
   const requestedPage = parseRequestedPage(first(params.page));
-  const [{ result, failed }, categories] = await Promise.all([loadPolicies(params), loadCategories()]);
+  const [{ result, failed }, categories] = await Promise.all([loadPolicies(params), fetchPolicyCategories(serverApiBaseUrl)]);
   const normalizedPage = result && result.totalPages > 0 ? result.page + 1 : 1;
   if (!failed && result && first(params.page) && requestedPage !== normalizedPage) {
     redirect(policiesHref(params, normalizedPage));
@@ -108,12 +97,11 @@ export default async function PoliciesPage({ searchParams }: { searchParams: Sea
         </label>
         <label>
           분야
-          <select name="category" defaultValue={category}>
+          <select name="category" defaultValue={category} aria-describedby={categories === null ? "category-load-error" : undefined}>
             <option value="">전체 분야</option>
             {category && !categories?.includes(category) && <option value={category}>{category} (현재 선택)</option>}
             {categories?.map(value => <option value={value} key={value}>{value}</option>)}
           </select>
-          {categories === null && <span role="status">분야 목록을 불러오지 못했습니다. 잠시 후 새로고침해 주세요.</span>}
         </label>
         <label>
           지역
@@ -130,6 +118,10 @@ export default async function PoliciesPage({ searchParams }: { searchParams: Sea
           </select>
         </label>
         </div>
+        {categories === null && <div className="policy-category-feedback" role="status">
+          <span id="category-load-error">분야 목록을 불러오지 못했습니다.</span>
+          <a href={policiesHref(params, requestedPage)}>분야 다시 불러오기</a>
+        </div>}
         <details className="policy-search-advanced" open={advancedCount > 0}>
           <summary>추가 조건 <span>{advancedCount ? `${advancedCount}개 적용 중` : "제공기관 · 나이 · 취업상태 · 가구형태"}</span></summary>
           <div className="policy-search-fields">

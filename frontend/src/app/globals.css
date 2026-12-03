@@ -2964,6 +2964,9 @@ select:focus {
 .policy-explorer .policy-search-panel { display: flex; flex-direction: column; align-items: stretch; gap: 22px; }
 .policy-search-primary { display: grid; grid-template-columns: minmax(180px,2fr) repeat(3,minmax(0,1fr)); gap: 16px; align-items: start; }
 .policy-search-primary > label, .policy-search-fields > label { min-width: 0; }
+.policy-category-feedback { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 20px; padding: 8px 16px; border: 1px solid var(--line); background: var(--surface); font-size: .8rem; }
+.policy-category-feedback a { display: inline-flex; align-items: center; min-height: 44px; font-weight: 800; text-decoration: underline; text-underline-offset: 4px; }
+.policy-category-feedback a:focus-visible { outline: 3px solid var(--green); outline-offset: 4px; }
 .policy-search-advanced { border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
 .policy-search-advanced summary { padding: 16px 0; cursor: pointer; font-size: .85rem; font-weight: 800; }
 .policy-search-advanced summary span { margin-left: 10px; color: var(--muted); font-size: .75rem; font-weight: 400; }
