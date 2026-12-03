@@ -4,17 +4,22 @@ import { apiFetch } from "./api";
 export const PROFILE_STORAGE_KEY = "aidlink.profile.v1";
 
 export function loadProfile(): UserProfile | null {
-  const value = window.localStorage.getItem(PROFILE_STORAGE_KEY);
-  if (!value) return null;
   try {
+    const value = window.localStorage.getItem(PROFILE_STORAGE_KEY);
+    if (!value) return null;
     return JSON.parse(value) as UserProfile;
   } catch {
     return null;
   }
 }
 
-export function saveProfile(profile: UserProfile): void {
-  window.localStorage.setItem(PROFILE_STORAGE_KEY, JSON.stringify(profile));
+export function saveProfile(profile: UserProfile): boolean {
+  try {
+    window.localStorage.setItem(PROFILE_STORAGE_KEY, JSON.stringify(profile));
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 function hasProfileValue(profile: UserProfile): boolean {
