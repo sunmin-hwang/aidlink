@@ -99,11 +99,11 @@ export default function ProfilePage() {
       <header className="page-heading">
         <span className="eyebrow">02 — PROFILE</span>
         <h1>내 조건을<br />알려주세요.</h1>
-        <p>처음에는 꼭 필요한 정보만 입력하세요. 모르는 항목은 비워두어도 탈락으로 판단하지 않습니다.</p>
+        <p>모르는 항목은 비워두세요. 미입력만으로 탈락 처리하지 않습니다.</p>
       </header>
 
       {authenticated && <section className="form-section" aria-label="계정 설정">
-        <div className="section-heading"><div><h2>계정 설정</h2><p>이메일 인증을 거쳐 로그인 주소를 변경할 수 있습니다.</p></div></div>
+        <div className="section-heading"><div><h2>계정 설정</h2></div></div>
         <Link className="secondary-link" href="/profile/email">로그인 이메일 변경 →</Link>
         <p><Link className="secondary-link" href="/profile/withdraw">회원탈퇴</Link></p>
       </section>}
@@ -112,7 +112,7 @@ export default function ProfilePage() {
         <section className="form-section">
           <div className="section-heading">
             <span>01</span>
-            <div><h2>기본 정보</h2><p>연령, 지역, 현재 상태를 우선 사용합니다.</p></div>
+            <div><h2>기본 정보</h2></div>
           </div>
           <div className="form-grid">
             <label>생년월일<input type="date" value={profile.birthDate ?? ""} onChange={(event) => update("birthDate", event.target.value || null)} /></label>
@@ -139,7 +139,7 @@ export default function ProfilePage() {
           <section className="form-section optional-section">
             <div className="section-heading">
               <span>02</span>
-              <div><h2>추가 정보</h2><p>비워둔 항목은 추가 정보가 필요한 항목으로 안내됩니다.</p></div>
+              <div><h2>추가 정보</h2></div>
             </div>
             <div className="form-grid">
               <label>월 개인소득<input min="0" type="number" value={profile.personalMonthlyIncome ?? ""} onChange={(event) => update("personalMonthlyIncome", optionalNumber(event.target.value))} /></label>

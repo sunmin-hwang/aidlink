@@ -65,7 +65,6 @@ export default function BookmarksPage() {
       <header className="page-heading">
         <span className="eyebrow">02 — SAVED</span>
         <h1 ref={headingRef} tabIndex={-1}>다시 보고 싶은 정책을<br />한곳에 모았습니다.</h1>
-        <p>저장한 정책의 신청 기간과 지원 내용을 다시 확인하고, 필요 없어진 정책은 바로 정리할 수 있습니다.</p>
       </header>
 
       {error && <FeedbackState error title="저장 정책을 확인해 주세요." description={error}>

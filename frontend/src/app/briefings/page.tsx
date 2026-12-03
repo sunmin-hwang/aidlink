@@ -91,20 +91,17 @@ export default function BriefingsPage() {
     <header className="page-heading">
       <span className="eyebrow">05 — BRIEFING</span>
       <h1>내 조건으로 정리한<br />정책 브리핑</h1>
-      <p>저장한 프로필로 추천 이유와 확인할 조건을 정리합니다. 생성 당시의 결과를 다시 확인할 수 있습니다.</p>
     </header>
     {error && <div className="error-banner" role="alert">{error}</div>}
     <div aria-live="polite">{access === null && !error ? <p>구독 권한을 확인하고 있습니다.</p> : null}</div>
     {access === false && <section className="empty-state">
       <h2>맞춤 브리핑은 구독 기능입니다.</h2>
-      <p>현재 테스트 구독 권한을 부여받은 계정에서 이용할 수 있습니다. 실제 결제는 제공하지 않습니다.</p>
+      <p>현재 이용 권한이 있는 계정만 사용할 수 있습니다.</p>
       <Link href="/policies">무료 정책 검색 이용하기</Link>
     </section>}
     {access === true && <>
       <section className="briefing-controls" aria-label="브리핑 생성">
-        <p>현재 테스트 구독 권한으로 이용 중입니다.</p>
         <div><button type="button" disabled={busy} onClick={generate}>{busy ? "처리 중…" : "새 브리핑 생성"}</button> <Link href="/profile">프로필 확인·수정</Link></div>
-        <p className="muted">완료된 브리핑은 PDF로 다운로드하거나, 수신 주소 확인 후 이메일로 보낼 수 있습니다.</p>
       </section>
       <div className="briefing-layout">
         <aside className="briefing-history" aria-label="최근 브리핑">
@@ -123,15 +120,14 @@ export default function BriefingsPage() {
           {report?.content && <>
             <h2>{report.content.evaluationDate} 맞춤 브리핑</h2>
             <button type="button" disabled={downloading || busy} onClick={downloadPdf}>{downloading ? "PDF 준비 중…" : "PDF 다운로드"}</button>
-            <p>{report.content.guidance}</p>
-            <p>평가한 정책 {report.content.evaluatedCount}개 · 담은 정책 {report.content.items.length}개</p>
-            {report.content.candidateLimitReached && <p>조건 미구조화 정책은 일부만 검토했습니다. 무료 검색에서 더 많은 정책을 확인할 수 있습니다.</p>}
+            <p>추천 결과가 최종 자격을 보장하지는 않습니다. 자격과 신청 일정은 공식 안내를 확인해 주세요.</p>
+            {report.content.candidateLimitReached && <p>일부 정책만 검토한 결과입니다. 정책 검색에서 더 확인할 수 있습니다.</p>}
             {report.content.items.length === 0 && <div className="empty-state"><h3>이번 브리핑에 담을 정책이 없습니다.</h3><p>프로필을 확인하거나 무료 정책 검색을 이용해 주세요.</p></div>}
             {report.content.items.map(item => <article className="briefing-item" key={item.policyId}>
               <div className="catalog-meta"><span>{item.category}</span><span>{statusLabel[item.status] ?? "확인 필요"}</span></div>
               <h3><Link href={`/policies/${item.policyId}`}>{item.name}</Link></h3>
-              <p>{item.provider}</p><p>{item.reason}</p>
-              <ul>{item.checkConditions.map((condition, index) => <li key={`${index}-${condition}`}>{condition}</li>)}</ul>
+              <p>{item.provider}</p><p>{item.reason.replace("현재 구조화된 자격조건", "확인된 자격조건")}</p>
+              <ul>{item.checkConditions.map((condition, index) => <li key={`${index}-${condition}`}>{condition.replace("자격조건의 구조화·검증이 충분하지 않습니다.", "자격조건을 추가로 확인해야 합니다.")}</li>)}</ul>
               <p>신청 기간: <ApplicationPeriodDisplay policy={item} /></p>
               <div className="briefing-links">
                 {item.sourceUrl ? <a href={item.sourceUrl} target="_blank" rel="noopener noreferrer">공식 원문 ↗</a> : <span>공식 원문 링크 확인 필요</span>}

@@ -58,11 +58,11 @@ export function BriefingEmailControls({ reportId }: { reportId: string | null })
   }
   return <section className="briefing-email" aria-label="브리핑 이메일 발송">
     <h2>브리핑 이메일</h2>
-    <p>선택한 브리핑의 PDF를 회원 이메일로 한 번 보냅니다. 예약 후 프로필이나 정책이 바뀌어도 생성 당시의 보고서가 발송됩니다.</p>
+    <p>선택한 보고서가 발송됩니다. 이후 수정한 프로필은 반영되지 않습니다.</p>
     {error && <p className="error-banner" role="alert">{error}</p>}
     {notice && <p role="status">{notice}</p>}
     {email && <p>수신 주소: {email.email} · {email.verified ? "확인 완료" : "주소 확인 필요"}</p>}
-    {email && !email.available && <p>이 계정의 테스트 이메일 발송 설정을 준비 중입니다.</p>}
+    {email && !email.available && <p>이 계정은 이메일 발송을 이용할 수 없습니다.</p>}
     {email?.available && !email.verified && <div className="briefing-email-verification">
       <button type="button" disabled={busy} onClick={() => action(async () => {
         await apiFetch("/api/v1/me/briefing-email/verification", { method: "POST" });
@@ -88,13 +88,13 @@ export function BriefingEmailControls({ reportId }: { reportId: string | null })
     <button type="button" disabled={busy} onClick={() => action(async () => {})}>이력 새로고침</button>
     {deliveries.length === 0 && <p>발송 이력이 없습니다.</p>}
     <ul className="briefing-deliveries">{deliveries.map(row => <li key={row.id}>
-      <strong>{labels[row.status] ?? row.status}</strong> · {dateLabel(row.scheduledAt)}
+      <strong>{labels[row.status] ?? "발송 상태 확인 필요"}</strong> · {dateLabel(row.scheduledAt)}
       {row.sentAt && <p>서버 접수: {dateLabel(row.sentAt)}</p>}
       {row.failureMessage && <p>{row.failureMessage}</p>}
       {row.status === "SCHEDULED" && <button type="button" disabled={busy} onClick={() => action(async () => {
         await apiFetch(`/api/v1/me/briefing-deliveries/${row.id}`, { method: "DELETE" }); setNotice("예약을 취소했습니다.");
       })}>예약 취소</button>}
     </li>)}</ul>
-    <p className="muted">메일 서버 접수는 수신함 도착 확인과 다릅니다. 결과 확인 필요 상태는 수신함을 먼저 확인해 주세요. 자동 재발송하지 않습니다.</p>
+    {deliveries.some(row => row.status === "UNKNOWN") && <p className="muted">결과가 확인되지 않은 메일은 수신함을 먼저 확인해 주세요.</p>}
   </section>;
 }

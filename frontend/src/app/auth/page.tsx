@@ -150,11 +150,6 @@ export default function AuthPage() {
           <h1 id="auth-title">
             {isLogin ? <>내 조건에 맞는<br /><em>정책을 이어서.</em></> : <>새로운 지원을<br /><em>놓치지 않도록.</em></>}
           </h1>
-          <p>
-            {isLogin
-              ? "저장해 둔 조건으로 정책 찾기와 맞춤 분석을 계속 이용하세요."
-              : "계정을 만들고 내 조건을 저장하면 정책 탐색부터 변화 비교까지 한곳에서 이어갈 수 있어요."}
-          </p>
           <ul className="auth-benefits" aria-label="계정으로 이용할 수 있는 기능">
             <li><span aria-hidden="true">✓</span> 정책 검색과 자격조건 확인</li>
             <li><span aria-hidden="true">✓</span> 내 조건을 반영한 맞춤 분석</li>
@@ -179,7 +174,6 @@ export default function AuthPage() {
           <div className="auth-card-heading">
             <span>{isLogin ? "LOGIN" : "JOIN"}</span>
             <h2>{isLogin ? "로그인" : "계정 만들기"}</h2>
-            <p>{isLogin ? "AIDLINK에서 내 정책 탐색을 이어가세요." : "이메일을 인증한 뒤 계정을 만들 수 있어요."}</p>
           </div>
           {!isLogin && <ol className="auth-steps" aria-label="가입 진행">
             <li aria-current={!verificationToken ? "step" : undefined} className={verificationToken ? "is-complete" : "is-current"}>

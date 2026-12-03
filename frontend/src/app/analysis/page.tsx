@@ -111,7 +111,7 @@ export default function AnalysisPage() {
   return (
     <main className="page-shell shell">
       <header className="page-heading heading-with-action">
-        <div><span className="eyebrow">03 — MATCH</span><h1>내 조건과 맞는<br />정책을 확인하세요.</h1><p>현재 가능한 정책과 부족한 조건, 더 확인할 정보를 이유와 함께 보여드립니다.</p></div>
+        <div><span className="eyebrow">03 — MATCH</span><h1>내 조건과 맞는<br />정책을 확인하세요.</h1></div>
         <button className="primary" type="button" disabled={!profile || loading} onClick={() => loadAnalysis(1, filters)}>{loading ? "분석 중…" : result ? "다시 분석" : "현재 조건 분석"}</button>
       </header>
 
@@ -192,7 +192,7 @@ export default function AnalysisPage() {
           )}
         </>
       ) : (
-        <div className="empty-state compact-empty"><h2>내 조건과 맞는 정책을 확인해 보세요.</h2><p>현재 조건 분석을 누르면 신청 가능성과 더 확인할 정보를 정리해 드립니다.</p></div>
+        <div className="empty-state compact-empty"><h2>아직 분석 결과가 없습니다.</h2></div>
       )}
     </main>
   );

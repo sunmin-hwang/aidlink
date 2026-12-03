@@ -113,7 +113,7 @@ export default function SimulationPage() {
 
   return (
     <main className="page-shell shell">
-      <header className="page-heading"><span className="eyebrow">04 — CHANGE</span><h1>상황이 바뀌면<br />지원도 달라질까요?</h1><p>취업·소득·독립·결혼 같은 변화를 적용해 현재와 달라지는 정책 결과를 미리 비교합니다.</p></header>
+      <header className="page-heading"><span className="eyebrow">04 — CHANGE</span><h1>상황이 바뀌면<br />지원도 달라질까요?</h1></header>
       <div className="simulation-layout">
         <section className="simulation-control">
           <h2>어떤 변화가 생기나요?</h2>
@@ -192,7 +192,7 @@ export default function SimulationPage() {
                 </nav>
               )}
             </>
-          ) : <div className="empty-state compact-empty"><h2>변경 결과를 비교해 보세요.</h2><p>상황을 선택하고 비교하면 신청 가능성이 달라지는 정책을 확인할 수 있습니다.</p></div>}
+          ) : <div className="empty-state compact-empty"><h2>비교할 상황을 선택해 주세요.</h2></div>}
         </section>
       </div>
     </main>

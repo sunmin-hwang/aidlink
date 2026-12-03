@@ -47,7 +47,6 @@ export default function ForgotPasswordPage() {
           onChange={(event) => setEmail(event.target.value)} /></div>
       {error && <p id="recovery-error" role="alert" className="error">{error}</p>}
       <button className="primary auth-submit" disabled={busy} type="submit"><span>{busy ? "요청 중…" : "재설정 링크 받기"}</span><span aria-hidden="true">→</span></button>
-      <p className="recovery-caption">메일에 있는 링크에서 새 비밀번호를 설정할 수 있어요.</p>
     </form>}
   </RecoveryCard>;
 }

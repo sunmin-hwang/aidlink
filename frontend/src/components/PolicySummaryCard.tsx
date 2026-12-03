@@ -12,7 +12,7 @@ export function PolicySummaryCard({ policy, actions }: { policy: Policy; actions
       <p className="catalog-description">{policy.description}</p>
       <div className="catalog-highlights">
         <div><span>지원 혜택</span><p>{summarizePolicyText(policy.supportContent)}</p></div>
-        <div><span>신청 기간</span><ApplicationPeriodDisplay policy={policy} /></div>
+        <div><span>신청 기간</span><ApplicationPeriodDisplay policy={policy} showNotice={false} /></div>
       </div>
       <div className="catalog-footer"><span>{policy.provider}</span><strong aria-hidden="true">자세히 보기 →</strong></div>
       {actions && <div className="policy-card-actions">{actions}</div>}

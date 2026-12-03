@@ -98,7 +98,6 @@ export default async function PoliciesPage({ searchParams }: { searchParams: Sea
       <header className="page-heading">
         <span className="eyebrow">01 — FIND</span>
         <h1>필요한 정책을<br />찾아보세요.</h1>
-        <p>로그인 후 무료로 분야와 지역별 정책을 찾고, 지원 내용과 공식 신청 정보를 확인할 수 있습니다.</p>
       </header>
 
       <form className="search-panel policy-search-panel" action="/policies" key={policiesHref(params)}>
@@ -161,7 +160,6 @@ export default async function PoliciesPage({ searchParams }: { searchParams: Sea
         <div className="policy-search-bottom">
           <div>
         <label className="checkbox-label"><input name="openOnly" type="checkbox" value="true" defaultChecked={first(params.openOnly) === "true"} />현재 이용·신청 가능한 정책만</label>
-        <small className="availability-filter-note">별도 신청이 없거나 수집된 월별 일정에 해당하는 정책도 포함합니다. 정확한 사항은 공식 원문을 확인해 주세요.</small>
           </div>
           <div className="policy-search-actions"><Link className="secondary-link" href="/policies">초기화</Link><button className="primary compact" type="submit">정책 검색</button></div>
         </div>
@@ -179,7 +177,7 @@ export default async function PoliciesPage({ searchParams }: { searchParams: Sea
         </div>}
 
       {failed ? (
-        <FeedbackState error title="정책을 불러오지 못했습니다." description="검색 조건은 유지되어 있습니다. 잠시 후 다시 시도해 주세요.">
+        <FeedbackState error title="정책을 불러오지 못했습니다." description="잠시 후 다시 시도해 주세요.">
           <a className="primary-link" href={policiesHref(params, requestedPage)}>다시 불러오기</a>
         </FeedbackState>
       ) : policies.length === 0 ? (

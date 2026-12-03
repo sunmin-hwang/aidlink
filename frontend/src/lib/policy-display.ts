@@ -241,7 +241,7 @@ function unstructuredApplicationPeriod(policy: ApplicationPeriodInput): string {
 }
 
 export function applicationPeriodNotice(policy: ApplicationPeriodInput): string | null {
-  if (policy.applicationPeriod?.reviewRequired) return "수집된 안내가 변경되었습니다. 정확한 일정은 공식 원문을 확인해 주세요.";
+  if (policy.applicationPeriod?.reviewRequired) return "최신 일정은 공식 원문을 확인해 주세요.";
   if ((policy.applicationStart && !formatPolicyDate(policy.applicationStart))
       || (policy.applicationEnd && !formatPolicyDate(policy.applicationEnd))
       || (policy.applicationStart && policy.applicationEnd && policy.applicationStart > policy.applicationEnd)) {
@@ -250,8 +250,8 @@ export function applicationPeriodNotice(policy: ApplicationPeriodInput): string 
   if (policy.applicationStart || policy.applicationEnd) return null;
   if (policy.applicationPeriod?.kind === "YEAR_ROUND"
       || (!policy.applicationPeriod && YEAR_ROUND_DEADLINES.has(applicationDeadlineText(policy).replace(/\s/g, "")))) return null;
-  if (unstructuredApplicationPeriod(policy) === "별도 신청 없음") return "별도 신청이 없는 것으로 안내되어 있습니다. 대상·이용 절차는 공식 원문을 확인해 주세요.";
-  return "수집된 신청기한 안내로, 현재 일정과 다를 수 있습니다. 정확한 사항은 공식 원문을 확인해 주세요.";
+  if (unstructuredApplicationPeriod(policy) === "별도 신청 없음") return "대상·이용 절차는 공식 원문을 확인해 주세요.";
+  return "현재 일정과 다를 수 있습니다. 공식 원문을 확인해 주세요.";
 }
 
 export function applicationPeriod(policy: ApplicationPeriodInput): string {

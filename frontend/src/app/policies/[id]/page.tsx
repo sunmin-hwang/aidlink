@@ -160,7 +160,6 @@ export default async function PolicyDetailPage({ params }: { params: Params }) {
             <dl className="detail-list application-detail-list">
               <div><dt>신청 기간</dt><dd><ApplicationPeriodDisplay policy={policy} /></dd></div>
               {policy.applicationPeriod?.origin === "PROVIDER_REVIEW" && <div><dt>기간 확인 근거</dt><dd>제공기관 공식 공고 확인 · {policy.applicationPeriod.verifiedAt && new Date(policy.applicationPeriod.verifiedAt).toLocaleDateString("ko-KR", { timeZone: "Asia/Seoul" })}</dd></div>}
-              {policy.applicationPeriod?.sourceText && <div><dt>수집된 신청기한 안내</dt><dd>{policy.applicationPeriod.sourceText}</dd></div>}
               <div><dt>신청방법</dt><ApplicationDetailValue value={applicationMethodDescription(policy.applicationMethod)} /></div>
               <div><dt>필요서류</dt><ApplicationDetailValue value={policy.requiredDocuments} /></div>
               <div><dt>제공기관</dt><dd>{policy.provider}</dd></div>
@@ -177,20 +176,15 @@ export default async function PolicyDetailPage({ params }: { params: Params }) {
                 {links.source.label}
               </a>
             )}
-            {!links.application && !links.source && <span className="empty-rule">현재 표시할 수 있는 정책 링크가 없습니다. 위 신청방법과 제공기관 안내를 확인해 주세요.</span>}
             <BookmarkButton policyId={policy.id} />
           </div>
-          <p className="empty-rule">
-            {!links.source ? `현재 표시할 수 있는 정책 원문 링크가 없습니다. ${policy.provider}에 정책명으로 문의하거나 ` : "다른 안내가 필요하면 "}
-            <a href="https://plus.gov.kr/" target="_blank" rel="noreferrer">정부24 홈페이지</a>를 이용해 주세요.
-            정책명: {policy.name}
-          </p>
-          {links.application && <p className="empty-rule">연결된 사이트에서 해당 정책과 신청 절차를 확인해 주세요. 홈페이지·안내·검색 또는 로그인을 거쳐야 할 수 있습니다.</p>}
+          {!links.source && <p className="empty-rule">
+            원문 링크를 확인할 수 없습니다. 제공기관에 문의하거나 <a href="https://plus.gov.kr/" target="_blank" rel="noreferrer">정부24</a>에서 검색해 주세요.
+          </p>}
         </section>
 
         <aside className="detail-card rule-card">
           <h2>내 조건과 비교할 항목</h2>
-          <p>입력한 내 조건과 아래 기준을 비교해 가능성과 부족한 조건을 설명합니다.</p>
           {policy.rule ? <RuleTree node={policy.rule} /> : <div className="empty-rule">자격조건은 공식 안내에서 확인해 주세요.</div>}
           <Link className="text-link" href="/analysis">내 조건으로 전체 정책 분석 →</Link>
         </aside>
