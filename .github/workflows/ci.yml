@@ -8,6 +8,17 @@ permissions:
   contents: read
 
 jobs:
+  deployment-config:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check AWS scripts and configuration compatibility
+        run: |
+          for script in infra/aws/deploy.sh infra/aws/deploy-monitoring.sh; do
+            bash -n "$script"
+          done
+          bash infra/aws/tests/deploy-monitoring-test.sh
+          python3 infra/aws/tests/compose-config-test.py
   backend:
     runs-on: ubuntu-latest
     services:

@@ -1,11 +1,31 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "${AIDLINK_DEPLOY_ROOT:-/opt/aidlink}"
-# Monitoring is opt-in, independently managed from application rollback.
-if [[ ! -f .env.monitoring ]]; then
-  echo 'Monitoring skipped: .env.monitoring is not configured.'
+# New installations keep all manually managed server values in .env.aws.
+# Preserve older installations until their operator migrates the settings.
+monitoring_env=.env.aws
+if [[ -f .env.aws ]] && grep -Eq '^[[:space:]]*AIDLINK_MONITORING_ENABLED[[:space:]]*=' .env.aws; then
+  monitoring_enabled=$(sed -n 's/^[[:space:]]*AIDLINK_MONITORING_ENABLED[[:space:]]*=[[:space:]]*//p' .env.aws | tail -n 1)
+  monitoring_enabled=${monitoring_enabled%%#*}
+  monitoring_enabled=${monitoring_enabled//[[:space:]]/}
+  monitoring_enabled=${monitoring_enabled//\"/}
+  monitoring_enabled=${monitoring_enabled//\'/}
+  case "$monitoring_enabled" in
+    true) ;;
+    false)
+      echo 'Monitoring skipped: AIDLINK_MONITORING_ENABLED=false (existing containers are not stopped).'
+      exit 0
+      ;;
+    *) echo 'Set AIDLINK_MONITORING_ENABLED to true or false in .env.aws.' >&2; exit 1 ;;
+  esac
+elif [[ -f .env.monitoring ]]; then
+  monitoring_env=.env.monitoring
+  echo 'Using legacy .env.monitoring; new installations should use .env.aws.'
+else
+  echo 'Monitoring skipped: enable it in .env.aws to configure a new installation.'
   exit 0
 fi
+compose() { docker compose --env-file "$monitoring_env" -f docker-compose.aws-monitoring.yml "$@"; }
 umask 077
 exec 9>.monitoring-deploy.lock
 flock -w 300 9
@@ -21,7 +41,6 @@ for service in backend frontend caddy; do
   printf '%s_LOG_PATH=%s\n' "${service^^}" "$log_path" >>"$targets"
 done
 mv "$targets" .env.monitoring-targets
-compose() { docker compose --env-file .env.monitoring -f docker-compose.aws-monitoring.yml "$@"; }
 compose config --quiet
 config_hash=$({
   sha256sum docker-compose.aws-monitoring.yml
