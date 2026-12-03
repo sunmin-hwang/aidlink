@@ -7,11 +7,12 @@ import {
   HOUSEHOLD_TYPE_OPTIONS,
   REGION_OPTIONS,
   regionLabel,
-  summarizePolicyText,
 } from "../../lib/policy-display";
 import type { PolicySearchPage, PolicySearchSort } from "../../lib/types";
 import { paginationItems } from "../../lib/pagination";
-import { ApplicationPeriodDisplay } from "../../components/ApplicationPeriodDisplay";
+import { PolicySummaryCard } from "../../components/PolicySummaryCard";
+import { FeedbackState } from "../../components/FeedbackState";
+import { POLICY_FILTER_NAMES as FILTER_NAMES, firstSearchValue as first, policiesHref } from "../../lib/policy-search-links";
 
 export const dynamic = "force-dynamic";
 
@@ -22,11 +23,6 @@ export const metadata: Metadata = {
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 type PolicyLoadResult = { result: PolicySearchPage | null; failed: boolean };
-
-const FILTER_NAMES = [
-  "q", "category", "region", "provider", "age", "employment",
-  "householdType", "openOnly", "sort",
-] as const;
 
 const SORT_OPTIONS: Array<{ value: PolicySearchSort; label: string }> = [
   { value: "relevance", label: "관련도순" },
@@ -44,7 +40,7 @@ async function loadPolicies(params: Record<string, string | string[] | undefined
     });
     query.set("page", String(parseRequestedPage(first(params.page)) - 1));
     query.set("size", "10");
-    const response = await fetch(`${serverApiBaseUrl}/api/v1/policies/search?${query}`, { cache: "no-store" });
+    const response = await fetch(`${serverApiBaseUrl}/api/v1/policies/search?${query}`, { cache: "no-store", signal: AbortSignal.timeout(8000) });
     return response.ok
       ? { result: (await response.json()) as PolicySearchPage, failed: false }
       : { result: null, failed: true };
@@ -55,7 +51,7 @@ async function loadPolicies(params: Record<string, string | string[] | undefined
 
 async function loadCategories(): Promise<string[] | null> {
   try {
-    const response = await fetch(`${serverApiBaseUrl}/api/v1/policies/categories`, { cache: "no-store" });
+    const response = await fetch(`${serverApiBaseUrl}/api/v1/policies/categories`, { cache: "no-store", signal: AbortSignal.timeout(8000) });
     if (!response.ok) return null;
     const categories: unknown = await response.json();
     return Array.isArray(categories) && categories.every(value => typeof value === "string" && value.trim())
@@ -63,10 +59,6 @@ async function loadCategories(): Promise<string[] | null> {
   } catch {
     return null;
   }
-}
-
-function first(value: string | string[] | undefined): string {
-  return Array.isArray(value) ? value[0] ?? "" : value ?? "";
 }
 
 function parseRequestedPage(value: string): number {
@@ -77,20 +69,6 @@ function parseRequestedPage(value: string): number {
 
 function selectedSort(value: string): string {
   return SORT_OPTIONS.some((option) => option.value === value) ? value : "";
-}
-
-function policiesHref(
-  params: Record<string, string | string[] | undefined>,
-  page: number,
-): string {
-  const query = new URLSearchParams();
-  FILTER_NAMES.forEach((name) => {
-    const value = first(params[name]);
-    if (value) query.set(name, value);
-  });
-  if (page > 1) query.set("page", String(page));
-  const serialized = query.toString();
-  return serialized ? `/policies?${serialized}` : "/policies";
 }
 
 export default async function PoliciesPage({ searchParams }: { searchParams: SearchParams }) {
@@ -104,17 +82,28 @@ export default async function PoliciesPage({ searchParams }: { searchParams: Sea
   const policies = result?.content ?? [];
   const category = first(params.category);
   const region = first(params.region);
+  const advancedNames = ["provider", "age", "employment", "householdType"] as const;
+  const advancedCount = advancedNames.filter(name => first(params[name])).length;
+  const filterLabels: Record<string, string> = {
+    q: `검색어: ${first(params.q)}`, category: `분야: ${category}`, region: `지역: ${regionLabel(region)}`,
+    provider: `기관: ${first(params.provider)}`, age: `${first(params.age)}세`,
+    employment: EMPLOYMENT_STATUS_OPTIONS.find(option => option.value === first(params.employment))?.label ?? "취업상태",
+    householdType: HOUSEHOLD_TYPE_OPTIONS.find(option => option.value === first(params.householdType))?.label ?? "가구형태",
+    openOnly: "현재 이용·신청 가능",
+  };
+  const activeFilters = FILTER_NAMES.filter(name => name !== "sort" && first(params[name]) && (name !== "openOnly" || first(params[name]) === "true"));
 
   return (
-    <main className="page-shell shell">
+    <main className="page-shell shell policy-explorer">
       <header className="page-heading">
         <span className="eyebrow">01 — FIND</span>
         <h1>필요한 정책을<br />찾아보세요.</h1>
         <p>로그인 후 무료로 분야와 지역별 정책을 찾고, 지원 내용과 공식 신청 정보를 확인할 수 있습니다.</p>
       </header>
 
-      <form className="search-panel" action="/policies">
-        <label>
+      <form className="search-panel policy-search-panel" action="/policies" key={policiesHref(params)}>
+        <div className="policy-search-primary">
+        <label className="policy-keyword">
           검색어
           <input name="q" defaultValue={first(params.q)} placeholder="정책명, 지원내용, 기관명" />
         </label>
@@ -134,6 +123,17 @@ export default async function PoliciesPage({ searchParams }: { searchParams: Sea
             {REGION_OPTIONS.map((option) => <option value={option.value} key={option.value}>{option.label}</option>)}
           </select>
         </label>
+        <label>
+          정렬
+          <select name="sort" defaultValue={selectedSort(first(params.sort))}>
+            <option value="">기본 정렬</option>
+            {SORT_OPTIONS.map((option) => <option value={option.value} key={option.value}>{option.label}</option>)}
+          </select>
+        </label>
+        </div>
+        <details className="policy-search-advanced" open={advancedCount > 0}>
+          <summary>추가 조건 <span>{advancedCount ? `${advancedCount}개 적용 중` : "제공기관 · 나이 · 취업상태 · 가구형태"}</span></summary>
+          <div className="policy-search-fields">
         <label>
           제공기관
           <input name="provider" defaultValue={first(params.provider)} placeholder="기관명" />
@@ -156,17 +156,22 @@ export default async function PoliciesPage({ searchParams }: { searchParams: Sea
             {HOUSEHOLD_TYPE_OPTIONS.map((option) => <option value={option.value} key={option.value}>{option.label}</option>)}
           </select>
         </label>
-        <label>
-          정렬
-          <select name="sort" defaultValue={selectedSort(first(params.sort))}>
-            <option value="">기본 정렬</option>
-            {SORT_OPTIONS.map((option) => <option value={option.value} key={option.value}>{option.label}</option>)}
-          </select>
-        </label>
+          </div>
+        </details>
+        <div className="policy-search-bottom">
+          <div>
         <label className="checkbox-label"><input name="openOnly" type="checkbox" value="true" defaultChecked={first(params.openOnly) === "true"} />현재 이용·신청 가능한 정책만</label>
         <small className="availability-filter-note">별도 신청이 없거나 수집된 월별 일정에 해당하는 정책도 포함합니다. 정확한 사항은 공식 원문을 확인해 주세요.</small>
-        <button className="primary compact" type="submit">검색</button>
+          </div>
+          <div className="policy-search-actions"><Link className="secondary-link" href="/policies">초기화</Link><button className="primary compact" type="submit">정책 검색</button></div>
+        </div>
       </form>
+
+      {activeFilters.length > 0 && <nav className="active-policy-filters" aria-label="적용한 검색 조건">
+        <span>적용한 조건</span>
+        {activeFilters.map(name => <Link href={policiesHref(params, 1, [name])} key={name} aria-label={`${filterLabels[name]} 조건 해제`}>{filterLabels[name]} <span aria-hidden="true">×</span></Link>)}
+        <Link className="clear-filters" href="/policies">전체 초기화</Link>
+      </nav>}
 
       {!failed && result && <div className="list-heading">
           <strong>{result.totalElements.toLocaleString("ko-KR")}개 정책</strong>
@@ -174,48 +179,16 @@ export default async function PoliciesPage({ searchParams }: { searchParams: Sea
         </div>}
 
       {failed ? (
-        <div className="empty-state">
-          <h2>정책을 불러오지 못했습니다.</h2>
-          <p>잠시 후 다시 시도해 주세요.</p>
-        </div>
+        <FeedbackState error title="정책을 불러오지 못했습니다." description="검색 조건은 유지되어 있습니다. 잠시 후 다시 시도해 주세요.">
+          <a className="primary-link" href={policiesHref(params, requestedPage)}>다시 불러오기</a>
+        </FeedbackState>
       ) : policies.length === 0 ? (
-        <div className="empty-state">
-          <h2>검색 결과가 없습니다.</h2>
-          <p>검색어나 필터를 바꿔 다시 찾아보세요.</p>
-        </div>
+        <FeedbackState title="조건에 맞는 정책이 없습니다." description="검색어를 짧게 입력하거나 적용한 조건을 줄여보세요.">
+          <Link className="primary-link" href="/policies">전체 정책 보기</Link>
+        </FeedbackState>
       ) : (
         <div className="catalog-grid">
-          {policies.map((policy) => (
-            <Link
-              aria-label={`${policy.name} 상세 보기`}
-              className="catalog-card"
-              href={`/policies/${policy.id}`}
-              key={policy.id}
-            >
-              <div className="catalog-card-topline">
-                <div className="catalog-meta">
-                  <span>{policy.category}</span>
-                  <span>{regionLabel(policy.regionCode)}</span>
-                </div>
-              </div>
-              <h2>{policy.name}</h2>
-              <p className="catalog-description">{policy.description}</p>
-              <div className="catalog-highlights">
-                <div>
-                  <span>지원 혜택</span>
-                  <p>{summarizePolicyText(policy.supportContent)}</p>
-                </div>
-                <div>
-                  <span>신청 기간</span>
-                  <ApplicationPeriodDisplay policy={policy} />
-                </div>
-              </div>
-              <div className="catalog-footer">
-                <span>{policy.provider}</span>
-                <strong>자세히 보기 <span aria-hidden="true">→</span></strong>
-              </div>
-            </Link>
-          ))}
+          {policies.map((policy) => <PolicySummaryCard policy={policy} key={policy.id} />)}
         </div>
       )}
 

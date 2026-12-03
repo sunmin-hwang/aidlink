@@ -4,8 +4,8 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { apiFetch, ApiError } from "../../lib/api";
 import { paginationItems } from "../../lib/pagination";
-import { regionLabel, summarizePolicyText } from "../../lib/policy-display";
-import { ApplicationPeriodDisplay } from "../../components/ApplicationPeriodDisplay";
+import { PolicySummaryCard } from "../../components/PolicySummaryCard";
+import { FeedbackState } from "../../components/FeedbackState";
 import type { PolicyBookmarkPage } from "../../lib/types";
 
 const PAGE_SIZE = 12;
@@ -17,6 +17,7 @@ export default function BookmarksPage() {
   const [removingId, setRemovingId] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const requestSequence = useRef(0);
+  const headingRef = useRef<HTMLHeadingElement>(null);
 
   const loadBookmarks = useCallback(async (targetPage: number) => {
     const requestId = ++requestSequence.current;
@@ -45,11 +46,13 @@ export default function BookmarksPage() {
   }, [loadBookmarks, page]);
 
   async function removeBookmark(policyId: number) {
+    if (removingId !== null || loading) return;
     setRemovingId(policyId);
     setError(null);
     try {
       await apiFetch<void>(`/api/v1/me/bookmarks/${policyId}`, { method: "DELETE" });
       await loadBookmarks(page);
+      headingRef.current?.focus();
     } catch {
       setError("저장 해제에 실패했습니다. 잠시 후 다시 시도해 주세요.");
     } finally {
@@ -58,72 +61,59 @@ export default function BookmarksPage() {
   }
 
   return (
-    <main className="page-shell shell">
+    <main className="page-shell shell policy-explorer">
       <header className="page-heading">
         <span className="eyebrow">02 — SAVED</span>
-        <h1>다시 보고 싶은 정책을<br />한곳에 모았습니다.</h1>
+        <h1 ref={headingRef} tabIndex={-1}>다시 보고 싶은 정책을<br />한곳에 모았습니다.</h1>
         <p>저장한 정책의 신청 기간과 지원 내용을 다시 확인하고, 필요 없어진 정책은 바로 정리할 수 있습니다.</p>
       </header>
 
-      {error && <div className="error-banner">{error}</div>}
+      {error && <FeedbackState error title="저장 정책을 확인해 주세요." description={error}>
+        <button className="primary compact" type="button" disabled={loading} onClick={() => void loadBookmarks(page)}>다시 불러오기</button>
+        <Link className="secondary-link" href="/auth?next=/bookmarks">로그인</Link>
+      </FeedbackState>}
       {result && !error && (
-        <div className="list-heading">
+        <div className="list-heading" aria-live="polite">
           <strong>{result.totalElements.toLocaleString("ko-KR")}개 저장</strong>
           <span>{result.totalPages > 0 ? `${result.page + 1} / ${result.totalPages} 페이지` : "저장한 정책 없음"}</span>
         </div>
       )}
 
       {loading && !result ? (
-        <div className="empty-state"><h2>저장한 정책을 불러오고 있습니다.</h2><p>잠시만 기다려 주세요.</p></div>
+        <FeedbackState title="저장한 정책을 불러오고 있습니다." description="잠시만 기다려 주세요." />
       ) : result?.content.length ? (
-        <div className="catalog-grid bookmark-grid" data-pending={loading ? "" : undefined}>
+        <div className="catalog-grid bookmark-grid" aria-busy={loading || removingId !== null} data-pending={loading ? "" : undefined}>
           {result.content.map((policy) => (
-            <article className="catalog-card bookmark-card" key={policy.id}>
-              <Link className="bookmark-card-main" href={`/policies/${policy.id}`}>
-                <div className="catalog-card-topline">
-                  <div className="catalog-meta"><span>{policy.category}</span><span>{regionLabel(policy.regionCode)}</span></div>
-                </div>
-                <h2>{policy.name}</h2>
-                <p className="catalog-description">{policy.description}</p>
-                <div className="catalog-highlights">
-                  <div><span>지원 혜택</span><p>{summarizePolicyText(policy.supportContent)}</p></div>
-                  <div><span>신청 기간</span><ApplicationPeriodDisplay policy={policy} /></div>
-                </div>
-                <div className="catalog-footer"><span>{policy.provider}</span><strong>자세히 보기</strong></div>
-              </Link>
-              <div className="bookmark-card-actions">
-                <button disabled={removingId === policy.id} type="button" onClick={() => removeBookmark(policy.id)}>
+            <PolicySummaryCard policy={policy} key={policy.id} actions={
+                <button disabled={removingId !== null || loading} type="button" aria-label={`${policy.name} 저장 해제`} onClick={() => removeBookmark(policy.id)}>
                   {removingId === policy.id ? "정리 중…" : "저장 해제"}
                 </button>
-              </div>
-            </article>
+            } />
           ))}
         </div>
       ) : !error ? (
-        <div className="empty-state">
-          <h2>아직 저장한 정책이 없습니다.</h2>
-          <p>관심 있는 정책을 저장하면 이곳에서 다시 확인할 수 있습니다.</p>
+        <FeedbackState title="아직 저장한 정책이 없습니다." description="관심 있는 정책을 저장하면 이곳에서 다시 확인할 수 있습니다.">
           <Link className="primary-link" href="/policies">정책 찾아보기</Link>
-        </div>
+        </FeedbackState>
       ) : null}
 
-      {result && result.totalPages > 1 && (
+      {!error && result && result.totalPages > 1 && (
         <nav className="pagination" aria-label="저장한 정책 페이지">
-          <button className="pagination-direction" disabled={result.first || loading} type="button" onClick={() => setPage((current) => Math.max(current - 1, 1))}>이전</button>
+          <button className="pagination-direction" disabled={result.first || loading || removingId !== null} type="button" onClick={() => setPage((current) => Math.max(current - 1, 1))}>이전</button>
           <div className="pagination-pages">
             {paginationItems(result.page + 1, result.totalPages).map((item) => typeof item === "number" ? (
               <button
                 aria-current={item === result.page + 1 ? "page" : undefined}
                 aria-label={`${item}페이지로 이동`}
                 className={`pagination-page${item === result.page + 1 ? " current" : ""}`}
-                disabled={loading}
+                disabled={loading || removingId !== null}
                 key={item}
                 type="button"
                 onClick={() => setPage(item)}
               >{item}</button>
             ) : <span className="pagination-ellipsis" aria-hidden="true" key={item}>…</span>)}
           </div>
-          <button className="pagination-direction" disabled={result.last || loading} type="button" onClick={() => setPage((current) => current + 1)}>다음</button>
+          <button className="pagination-direction" disabled={result.last || loading || removingId !== null} type="button" onClick={() => setPage((current) => current + 1)}>다음</button>
         </nav>
       )}
     </main>
