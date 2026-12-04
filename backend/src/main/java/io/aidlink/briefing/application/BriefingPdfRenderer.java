@@ -9,124 +9,179 @@ import org.springframework.stereotype.Component;
 import java.awt.Color;
 import java.io.*;
 import java.util.*;
+import java.util.List;
 
 @Component
 public class BriefingPdfRenderer {
+    private static final Color INK=new Color(31,65,84), MUTED=new Color(88,110,123), BLUE=new Color(49,93,117),
+        PALE=new Color(234,244,249), LINE=new Color(213,229,237), CHECK=new Color(245,249,251),
+        GREEN=new Color(225,242,233), AMBER=new Color(255,242,214);
     public byte[] render(PersonalBriefingService.Report report) {
-        if (report.content() == null) throw new IllegalStateException("완료된 브리핑만 PDF로 받을 수 있습니다.");
-        try (var doc = new PDDocument();
-             var fontStream = getClass().getResourceAsStream("/fonts/NanumGothic-Regular.ttf");
-             var output = new ByteArrayOutputStream()) {
-            if (fontStream == null) throw new IOException("PDF font is missing");
-            var font = PDType0Font.load(doc, fontStream);
-            var writer = new Writer(doc, font);
-            writer.text("AIDLINK | 맞춤 정책 브리핑", 19, true);
-            writer.text("평가일 " + report.content().evaluationDate() + " | 생성 당시의 저장 결과", 10, false);
-            writer.gap(12);
-            writer.text(report.content().guidance(), 10, false);
-            writer.text("평가 정책 " + report.content().evaluatedCount() + "개 / 수록 정책 " + report.content().items().size() + "개", 10, false);
-            if (report.content().candidateLimitReached()) writer.text("조건 미구조화 정책은 일부만 검토했습니다. 무료 검색에서 더 확인할 수 있습니다.", 10, false);
+        if(report.content()==null) throw new IllegalStateException("완료된 브리핑만 PDF로 받을 수 있습니다.");
+        try(var doc=new PDDocument();var fontStream=getClass().getResourceAsStream("/fonts/NanumGothic-Regular.ttf");var fallbackStream=getClass().getResourceAsStream("/fonts/AidlinkCJKFallback-Regular.ttf");var out=new ByteArrayOutputStream()) {
+            if(fontStream==null||fallbackStream==null) throw new IOException("PDF font is missing");
+            var writer=new Writer(doc,PDType0Font.load(doc,fontStream),PDType0Font.load(doc,fallbackStream),report.content().evaluationDate().toString());
+            writer.summary(report.content());
             int number=0;
-            if (report.content().items().isEmpty()) writer.text("이번 브리핑에 담을 정책이 없습니다. 프로필과 공식 공고를 확인해 주세요.", 12, false);
-            for (var item : report.content().items()) {
-                writer.gap(16);
-                writer.ensure(105);
-                writer.text(++number + ". " + item.name(), 14, true);
-                writer.text(item.provider() + " | " + item.category() + " | " + status(item.status().name()), 10, true);
-                writer.text(item.reason(), 10, false);
-                for (String check : item.checkConditions()) writer.text("- " + check, 10, false);
-                String dates = item.applicationStart() == null && item.applicationEnd() == null
-                        ? item.applicationPeriod().kind().name().equals("YEAR_ROUND") ? "상시 접수 (공식 원문 확인)" : "확인 필요"
-                        : Objects.toString(item.applicationStart(), "시작일 확인 필요") + " ~ " + Objects.toString(item.applicationEnd(), "종료일 확인 필요");
-                writer.text("신청 기간: " + dates, 10, false);
-                var period = item.applicationPeriod();
-                if (period.startTime() != null || period.endTime() != null)
-                    writer.text("접수 시각: " + Objects.toString(period.startTime(), "미확인") + " ~ " + Objects.toString(period.endTime(), "미확인") + " (한국시간)", 10, false);
-                if (period.sourceText() != null && !period.sourceText().isBlank()) writer.text("원문 일정: " + period.sourceText(),10,false);
-                if (period.reviewRequired()) writer.text("변경된 신청기간의 재확인이 필요합니다.",10,true);
-                writer.link("공식 원문", item.sourceUrl());
-                writer.link("신청 안내", item.applicationUrl());
-            }
-            writer.finish();
-            doc.getDocumentInformation().setTitle("AIDLINK 맞춤 정책 브리핑");
-            doc.getDocumentInformation().setCreator("AIDLINK");
-            doc.save(output);
-            return output.toByteArray();
-        } catch (IOException exception) {
-            throw new IllegalStateException("PDF를 생성하지 못했습니다. 잠시 후 다시 시도해 주세요.", exception);
-        }
+            for(var item:report.content().items()) writer.card(item,++number);
+            writer.finish();doc.getDocumentInformation().setTitle("AIDLINK 맞춤 정책 브리핑");doc.getDocumentInformation().setCreator("AIDLINK");
+            doc.save(out);return out.toByteArray();
+        } catch(IOException exception) {throw new IllegalStateException("PDF를 생성하지 못했습니다. 잠시 후 다시 시도해 주세요.",exception);}
     }
-
-    private String status(String status) {
-        return switch (status) { case "ELIGIBLE" -> "조건 충족 가능성"; case "NEAR_MISS" -> "부족 조건 확인"; default -> "추가 확인 필요"; };
-    }
-
+    private static String status(String value) {return switch(value) {case "ELIGIBLE"->"조건 충족 가능성";case "NEAR_MISS"->"부족 조건 확인";default->"추가 확인 필요";};}
+    private static Color tone(String value) {return switch(value) {case "ELIGIBLE"->GREEN;case "NEAR_MISS"->AMBER;default->PALE;};}
+    private record Row(String text,float size,float height,Color color,Color background,String uri) { }
     private static final class Writer {
-        private static final float MARGIN=44, WIDTH=PDRectangle.A4.getWidth()-MARGIN*2;
-        private final PDDocument doc;
-        private final PDType0Font font;
-        private PDPage page;
-        private PDPageContentStream stream;
-        private float y;
-        Writer(PDDocument doc, PDType0Font font) throws IOException { this.doc=doc; this.font=font; newPage(); }
-        void newPage() throws IOException {
-            if (stream!=null) stream.close();
-            page=new PDPage(PDRectangle.A4); doc.addPage(page);
-            stream=new PDPageContentStream(doc,page); y=PDRectangle.A4.getHeight()-MARGIN;
+        static final float M=44,W=PDRectangle.A4.getWidth()-M*2,BOTTOM=58,CARD_WIDTH=W-36;
+        final PDDocument doc;final PDType0Font font,fallback;final String date;final Map<Integer,PDType0Font> glyphFonts=new HashMap<>();
+        PDPage page;PDPageContentStream stream;float y;
+        Writer(PDDocument doc,PDType0Font font,PDType0Font fallback,String date)throws IOException {this.doc=doc;this.font=font;this.fallback=fallback;this.date=date;newPage(false);}
+        void newPage(boolean report)throws IOException {
+            if(stream!=null)stream.close();page=new PDPage(PDRectangle.A4);doc.addPage(page);stream=new PDPageContentStream(doc,page);
+            y=PDRectangle.A4.getHeight()-M;
+            if(report) {draw("AIDLINK",M,y,10,BLUE);draw("정책 살펴보기  /  "+date,M+W-190,y,9,MUTED);rect(M,y-14,W,1,LINE);y-=34;}
         }
-        void ensure(float height) throws IOException { if (y-height<MARGIN+22) newPage(); }
-        void gap(float height) { y-=height; }
-        void text(String raw,float size,boolean emphasis) throws IOException {
-            String value=clean(raw);
-            for (String paragraph:value.split("\\R",-1)) {
+        void rect(float x,float top,float width,float height,Color fill)throws IOException {stream.setNonStrokingColor(fill);stream.addRect(x,top-height,width,height);stream.fill();}
+        void draw(String raw,float x,float baseline,float size,Color color)throws IOException {
+            stream.beginText();stream.setNonStrokingColor(color);stream.newLineAtOffset(x,baseline);
+            PDType0Font active=null;var run=new StringBuilder();
+            for(int cp:clean(raw).codePoints().toArray()) {
+                var selected=glyphFont(cp);
+                if(selected!=active){if(!run.isEmpty()){stream.showText(run.toString());run.setLength(0);}active=selected;stream.setFont(active,size);}
+                run.appendCodePoint(cp);
+            }
+            if(!run.isEmpty())stream.showText(run.toString());stream.endText();
+        }
+        List<String> wrap(String raw,float size,float width)throws IOException {
+            var result=new ArrayList<String>();
+            for(String paragraph:clean(raw).split("\\R",-1)) {
                 StringBuilder line=new StringBuilder();
-                for (int cp:paragraph.codePoints().toArray()) {
-                    String character=new String(Character.toChars(cp));
-                    if (font.getStringWidth(line+character)/1000*size>WIDTH && !line.isEmpty()) {
-                        line(line.toString(),size,emphasis,null); line.setLength(0);
+                for(int cp:paragraph.codePoints().toArray()) {
+                    var ch=new String(Character.toChars(cp));
+                    if(textWidth(line+ch,size)>width&&!line.isEmpty()) {
+                        int open=line.lastIndexOf("(");
+                        if(cp==')'&&open>0&&textWidth(line.substring(open)+ch,size)<width*.6f) {
+                            // Keep a short closing date clause with its opening parenthesis.
+                            String clause=line.substring(open);result.add(line.substring(0,open).stripTrailing());line.setLength(0);line.append(clause);
+                        } else {result.add(line.toString());line.setLength(0);}
                     }
-                    line.append(character);
+                    line.append(ch);
                 }
-                line(line.toString(),size,emphasis,null);
+                result.add(line.toString());
             }
+            return result;
         }
-        void link(String label,String url) throws IOException {
-            String safe=io.aidlink.policy.application.PublicPolicyLink.usableUrl(url);
-            if (safe.isEmpty()) { text(label+": 링크 확인 필요",9,false); return; }
-            // Use short labels for annotations; retain the full URL as wrapped, selectable text.
-            line(label+" (클릭하여 열기)",10,true,safe);
-            text(safe,8,false);
+        float paragraph(String text,float x,float top,float size,float width,Color color)throws IOException {
+            for(var line:wrap(text,size,width)){if(top-size*1.55f<BOTTOM){newPage(true);top=y;}draw(line,x,top-size,size,color);top-=size*1.55f;}return top;
         }
-        private void line(String text,float size,boolean emphasis,String uri) throws IOException {
-            ensure(size*1.6f);
-            stream.beginText(); stream.setFont(font,size);
-            stream.setNonStrokingColor(emphasis?new Color(31,65,84):new Color(55,65,72));
-            stream.newLineAtOffset(MARGIN,y); stream.showText(text); stream.endText();
-            if (uri!=null) {
-                var link=new PDAnnotationLink();
-                link.setRectangle(new PDRectangle(MARGIN,y-2,font.getStringWidth(text)/1000*size,size+4));
-                var border=new PDBorderStyleDictionary(); border.setWidth(0); link.setBorderStyle(border);
-                var action=new PDActionURI(); action.setURI(uri); link.setAction(action); page.getAnnotations().add(link);
-            }
-            y-=size*1.6f;
-        }
-        private String clean(String raw) throws IOException {
-            StringBuilder result=new StringBuilder();
-            for (int cp:Objects.toString(raw,"").codePoints().toArray()) {
-                if (cp=='\n') { result.append('\n'); continue; }
-                if (Character.isISOControl(cp)) { result.append(' '); continue; }
-                try { font.encode(new String(Character.toChars(cp))); result.appendCodePoint(cp); }
-                catch (IllegalArgumentException ex) { result.append('?'); }
-            }
-            return result.toString();
-        }
-        void finish() throws IOException {
-            stream.close(); stream=null;
-            for (int i=0;i<doc.getNumberOfPages();i++) {
-                try (var footer=new PDPageContentStream(doc,doc.getPage(i),PDPageContentStream.AppendMode.APPEND,true)) {
-                    footer.beginText(); footer.setFont(font,8); footer.setNonStrokingColor(Color.GRAY);
-                    footer.newLineAtOffset(MARGIN,28); footer.showText("AIDLINK | "+(i+1)+" / "+doc.getNumberOfPages()+" | 최종 자격은 공식 기관에서 확인하세요."); footer.endText();
+        void summary(BriefingContent content)throws IOException {
+            rect(M,y,W,142,BLUE);draw("AIDLINK  /  POLICY BRIEFING",M+24,y-28,10,Color.WHITE);
+            draw("맞춤 정책 브리핑",M+24,y-77,28,Color.WHITE);
+            draw("평가 기준일 "+date+"   |   "+region(content.regionCode()),M+24,y-112,10,Color.WHITE);y-=166;
+            draw("이번 브리핑",M,y,14,INK);draw("수록 "+content.items().size()+"건 / 검토 "+content.evaluatedCount()+"건",M+W-165,y,10,MUTED);y-=20;
+            int eligible=(int)content.items().stream().filter(i->i.status().name().equals("ELIGIBLE")).count();
+            int near=(int)content.items().stream().filter(i->i.status().name().equals("NEAR_MISS")).count();
+            String[] labels={"조건 충족 가능성","부족 조건 확인","추가 확인 필요"};int[] counts={eligible,near,content.items().size()-eligible-near};Color[] colors={GREEN,AMBER,PALE};
+            float tile=(W-20)/3;
+            for(int i=0;i<3;i++){float x=M+i*(tile+10);rect(x,y,tile,80,colors[i]);draw(String.valueOf(counts[i]),x+16,y-34,25,INK);draw(labels[i],x+16,y-62,10,INK);}y-=108;
+            if(content.items().isEmpty()) {
+                y=paragraph("이번 브리핑에 담을 정책이 없습니다.",M,y,16,W,INK)-12;
+                y=paragraph("프로필을 확인하거나 정책 검색에서 다른 지원을 살펴보세요.",M,y,11,W,MUTED)-20;
+            } else {
+                draw("먼저 확인할 정책",M,y,14,INK);y-=22;
+                int n=0;
+                for(var item:content.items().subList(0,Math.min(4,content.items().size()))) {
+                    var titles=wrap(item.name(),11,W-165);float height=Math.max(52,Math.min(2,titles.size())*17+19);
+                    rect(M,y,W,height,n%2==0?CHECK:Color.WHITE);draw(String.format("%02d",++n),M+12,y-24,11,BLUE);
+                    for(int j=0;j<Math.min(2,titles.size());j++)draw(titles.get(j)+(j==1&&titles.size()>2?" …":""),M+42,y-22-j*17,11,INK);
+                    draw(status(item.status().name()),M+W-115,y-23,9,MUTED);y-=height;
                 }
+                y-=24;
+            }
+            y=paragraph(content.guidance(),M,y,10,W,MUTED)-12;
+            if(content.candidateLimitReached())y=paragraph("일부 정책을 검토한 결과입니다. 정책 검색에서 더 확인할 수 있습니다.",M,y,10,W,MUTED);
+            if(!content.items().isEmpty())newPage(true);
+        }
+        void add(List<Row> rows,String raw,float size,Color color,Color background,String uri)throws IOException {
+            for(String line:wrap(raw,size,CARD_WIDTH))rows.add(new Row(line,size,size*1.55f,color,background,uri));
+        }
+        void gap(List<Row> rows,float height){rows.add(new Row("",0,height,INK,null,null));}
+        void card(BriefingContent.Item item,int number)throws IOException {
+            var rows=new ArrayList<Row>();
+            add(rows,String.format("%02d",number)+"  "+item.category()+"   |   "+status(item.status().name()),10,INK,tone(item.status().name()),null);gap(rows,12);
+            add(rows,item.name(),17,INK,null,null);gap(rows,7);add(rows,item.provider(),10,MUTED,null,null);gap(rows,13);
+            add(rows,item.reason().replace("현재 구조화된 자격조건","확인된 자격조건"),10.5f,INK,null,null);gap(rows,12);
+            if(!item.checkConditions().isEmpty()) {
+                add(rows,"확인할 조건",10,BLUE,CHECK,null);
+                for(String check:item.checkConditions())add(rows,"- "+check.replace("자격조건의 구조화·검증이 충분하지 않습니다.","자격조건을 추가로 확인해야 합니다."),10,INK,CHECK,null);
+                gap(rows,12);
+            }
+            var period=item.applicationPeriod();
+            if(period==null)period=new io.aidlink.policy.period.PublicApplicationPeriod(io.aidlink.policy.period.ApplicationWindow.Kind.UNKNOWN,null,null,null,null,null,null,false);
+            String dates=item.applicationStart()==null&&item.applicationEnd()==null
+                ?period.kind().name().equals("YEAR_ROUND")?"상시 접수 (공식 원문 확인)":"확인 필요"
+                :Objects.toString(item.applicationStart(),"시작일 확인 필요")+" ~ "+Objects.toString(item.applicationEnd(),"종료일 확인 필요");
+            add(rows,"신청 기간  "+dates,10,INK,null,null);
+            if(period.startTime()!=null||period.endTime()!=null)add(rows,"접수 시각  "+Objects.toString(period.startTime(),"미확인")+" ~ "+Objects.toString(period.endTime(),"미확인")+" (한국시간)",10,INK,null,null);
+            if(period.sourceText()!=null&&!period.sourceText().isBlank())add(rows,"원문 일정  "+period.sourceText(),9,MUTED,null,null);
+            if(period.reviewRequired())add(rows,"변경된 신청기간의 재확인이 필요합니다.",10,INK,AMBER,null);
+            gap(rows,14);link(rows,"정책 원문 보기",item.sourceUrl());link(rows,"신청·기관 안내",item.applicationUrl());
+            float full=rowsHeight(rows)+36;
+            if(full<=PDRectangle.A4.getHeight()-M-34-BOTTOM&&y-full<BOTTOM)newPage(true);
+            int start=0;
+            while(start<rows.size()) {
+                boolean continued=start>0;float header=continued?29:0;
+                float available=y-BOTTOM-36-header;
+                if(available<50){newPage(true);continue;}
+                int end=start;float height=0;
+                while(end<rows.size()&&height+rows.get(end).height()<=available){height+=rows.get(end).height();end++;}
+                // Keep a trailing heading with at least the next text line when splitting an oversized card.
+                if(end<rows.size()&&end>start+1&&rows.get(end-1).text().equals("확인할 조건")){end--;height-=rows.get(end).height();}
+                if(end==start){newPage(true);continue;}
+                float top=y,total=height+36+header;
+                stream.setStrokingColor(LINE);stream.setLineWidth(.8f);stream.addRect(M,top-total,W,total);stream.stroke();rect(M,top,W,3,BLUE);
+                y-=18;
+                if(continued){draw(String.format("정책 %02d 이어서",number),M+18,y-10,10,BLUE);y-=29;}
+                for(var row:rows.subList(start,end)) {
+                    if(row.background()!=null)rect(M+12,y+2,W-24,row.height(),row.background());
+                    if(row.size()>0){draw(row.text(),M+18,y-row.size(),row.size(),row.color());if(row.uri()!=null)annotation(row.text(),M+18,y-row.size(),row.size(),row.uri());}
+                    y-=row.height();
+                }
+                y=top-total-18;start=end;if(start<rows.size())newPage(true);
+            }
+        }
+        float rowsHeight(List<Row> rows){float total=0;for(var row:rows)total+=row.height();return total;}
+        void link(List<Row> rows,String label,String raw)throws IOException {
+            String safe=io.aidlink.policy.application.PublicPolicyLink.usableUrl(raw);
+            add(rows,safe.isEmpty()?label+": 링크 확인 필요":label+"  >",10,safe.isEmpty()?MUTED:BLUE,null,safe.isEmpty()?null:safe);
+        }
+        void annotation(String text,float x,float baseline,float size,String url)throws IOException {
+            var link=new PDAnnotationLink();link.setRectangle(new PDRectangle(x,baseline-3,textWidth(clean(text),size),size+9));
+            var border=new PDBorderStyleDictionary();border.setWidth(0);link.setBorderStyle(border);var action=new PDActionURI();action.setURI(url);link.setAction(action);page.getAnnotations().add(link);
+        }
+        PDType0Font glyphFont(int cp)throws IOException {
+            if(glyphFonts.containsKey(cp))return glyphFonts.get(cp);
+            String ch=new String(Character.toChars(cp));
+            for(var candidate:new PDType0Font[]{font,fallback})try{candidate.encode(ch);glyphFonts.put(cp,candidate);return candidate;}catch(IllegalArgumentException unsupported){/* Try the CJK fallback. */}
+            return null;
+        }
+        float textWidth(String value,float size)throws IOException {
+            float total=0;for(int cp:value.codePoints().toArray()){var selected=glyphFont(cp);total+=selected.getStringWidth(new String(Character.toChars(cp)))/1000*size;}return total;
+        }
+        String clean(String raw)throws IOException {
+            StringBuilder value=new StringBuilder();
+            for(int cp:Objects.toString(raw,"").codePoints().toArray()) {
+                if(cp=='\n'){value.append('\n');continue;}if(Character.isISOControl(cp)){value.append(' ');continue;}
+                if(glyphFont(cp)!=null)value.appendCodePoint(cp);else value.append('?');
+            }
+            return value.toString();
+        }
+        String region(String code){if(code==null)return "저장한 프로필 기준";return switch(code){case "SEOUL"->"서울특별시";case "BUSAN"->"부산광역시";case "GYEONGGI"->"경기도";default->"저장한 지역 기준";};}
+        void finish()throws IOException {
+            stream.close();stream=null;
+            for(int i=0;i<doc.getNumberOfPages();i++)try(var footer=new PDPageContentStream(doc,doc.getPage(i),PDPageContentStream.AppendMode.APPEND,true)) {
+                footer.setNonStrokingColor(LINE);footer.addRect(M,42,W,1);footer.fill();footer.beginText();footer.setFont(font,8);footer.setNonStrokingColor(MUTED);footer.newLineAtOffset(M,27);footer.showText("AIDLINK  |  최종 자격과 일정은 공식 기관에서 확인하세요.");footer.endText();
+                footer.beginText();footer.setFont(font,8);footer.newLineAtOffset(M+W-45,27);footer.showText((i+1)+" / "+doc.getNumberOfPages());footer.endText();
             }
         }
     }

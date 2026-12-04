@@ -1,0 +1,9 @@
+AidlinkCJKFallback-Regular.ttf
+Derived from Google Fonts NotoSansKR[wght].ttf (TrueType/glyf).
+Upstream: https://github.com/google/fonts/tree/main/ofl/notosanskr
+Upstream Git blob: b386890ba945e1f39448a6b59f20c5d194f58808
+License: OFL-NotoSansKR.txt (SIL Open Font License 1.1).
+Conversion: fontTools 4.61.1, static wght=400; subset to code points
+not covered by the bundled NanumGothic-Regular.ttf, plus space and '?'.
+Renamed to Aidlink CJK Fallback to distinguish this modified font.
+SHA256: d9ee014255f1e4edb0e108302cfab4f880f543b9396c43f10a6c1960382ac5ad
