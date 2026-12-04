@@ -54,3 +54,20 @@ test("consumed trial never offers another schedule write and keeps report guidan
  assert.match(JSON.stringify(h.render()),/보고서와 PDF는 계속 열람/);
  assert.equal(h.calls.filter(c=>c.init.method==="PUT").length,0);
 });
+
+test("hour and half-hour selections save 23:30 without changing the weekday",async()=>{
+ const h=harness(async body=>({...saved,...body}));h.start();await setImmediate();
+ const minutes=control(h,"select",p=>p["aria-label"]==="브리핑 분");
+ assert.deepEqual(nodes(minutes,n=>n.type==="option").map(n=>n.props.value),["00","30"]);
+ control(h,"select",p=>p["aria-label"]==="브리핑 시").props.onChange({target:{value:"23"}});
+ control(h,"select",p=>p["aria-label"]==="브리핑 분").props.onChange({target:{value:"30"}});
+ control(h,"form").props.onSubmit({preventDefault(){}});await setImmediate();
+ assert.deepEqual(JSON.parse(h.calls.at(-1).init.body),{enabled:true,weekday:4,time:"23:30",emailEnabled:false});
+});
+test("a legacy minute remains visible but cannot be reselected, and pause preserves it",async()=>{
+ const legacy={...saved,time:"09:15"};const h=harness(async body=>({...legacy,...body,nextRunAt:null}),legacy);h.start();await setImmediate();
+ const minutes=control(h,"select",p=>p["aria-label"]==="브리핑 분");assert.equal(minutes.props.value,"15");
+ assert.equal(nodes(minutes,n=>n.type==="option"&&n.props.value==="15")[0].props.disabled,true);
+ control(h,"button",p=>p.className==="briefing-pause").props.onClick();await setImmediate();
+ assert.equal(JSON.parse(h.calls.at(-1).init.body).time,"09:15");
+});

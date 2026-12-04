@@ -63,7 +63,7 @@ public class WeeklyBriefingService {
     @Transactional
     public Settings save(String email,boolean enabled,int weekday,LocalTime time,boolean emailEnabled) {
         if(weekday<1||weekday>7||time==null||time.getSecond()!=0||time.getNano()!=0)
-            throw error(HttpStatus.BAD_REQUEST,"요일 하나와 분 단위 시간을 선택해 주세요.");
+            throw error(HttpStatus.BAD_REQUEST,"요일 하나와 30분 단위 시간을 선택해 주세요.");
         var user=user(email,true);
         requireAccess(user);
         boolean trial=!hasAccess(user.id());
@@ -72,6 +72,9 @@ public class WeeklyBriefingService {
         if(enabled&&emailEnabled&&(!user.verified()||!mail.available(user.email())))
             throw error(HttpStatus.CONFLICT,"수신 이메일 확인과 발송 가능 상태를 확인해 주세요.");
         var old=schedule(user.id());
+        // Keep old minute schedules intact; stopping one must remain possible.
+        if(time.getMinute()%30!=0&&(enabled||old==null||!old.time().equals(time)))
+            throw error(HttpStatus.BAD_REQUEST,"시간은 30분 단위로 선택해 주세요.");
         if(old!=null&&old.trial()==trial&&old.enabled()==enabled&&old.weekday()==weekday&&old.time().equals(time)
                 &&old.emailEnabled()==emailEnabled&&(!emailEnabled||user.email().equalsIgnoreCase(old.consentEmail())))
             return get(email);

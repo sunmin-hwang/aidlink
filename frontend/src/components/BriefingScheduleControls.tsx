@@ -7,6 +7,7 @@ import { briefingDateLabel } from "../lib/briefing-display";
 type Settings = { configured: boolean; available: boolean; enabled: boolean; weekday: number; time: string; emailEnabled: boolean; nextRunAt: string | null; lastRun: null | { status?: string; message: string | null }; mode: "SUBSCRIPTION" | "TRIAL"; trialUsed: boolean };
 type Email = { email: string; verified: boolean; available: boolean };
 const days = ["월", "화", "수", "목", "금", "토", "일"];
+const hours = Array.from({ length: 24 }, (_, hour) => String(hour).padStart(2, "0"));
 export function BriefingScheduleControls({ onFailure }: { onFailure: (error: unknown) => void }) {
   const [settings, setSettings] = useState<Settings | null>(null);
   const [email, setEmail] = useState<Email | null>(null);
@@ -62,7 +63,10 @@ export function BriefingScheduleControls({ onFailure }: { onFailure: (error: unk
         <fieldset disabled={busy || !settings.available}>
           <legend>요일 <span className="muted">하나 선택</span></legend>
           <div className="briefing-weekdays">{days.map((day, i) => <label key={day}><input type="radio" name="briefing-weekday" value={i + 1} checked={weekday === i + 1} onChange={() => { dirty.current = true; setWeekday(i + 1); }} /><span>{day}</span></label>)}</div>
-          <label className="briefing-time">시간 <span className="muted">한국시간</span><input type="time" required step="60" value={time} onInput={event => { dirty.current = true; setTime(event.currentTarget.value); }} /></label>
+          <div className="briefing-time"><span>시간 <span className="muted">한국시간</span></span><div className="briefing-time-fields">
+            <select aria-label="브리핑 시" value={time.slice(0, 2)} onChange={event => { dirty.current = true; setTime(`${event.target.value}:${time.slice(3, 5)}`); }}>{hours.map(hour => <option key={hour} value={hour}>{hour}시</option>)}</select>
+            <select aria-label="브리핑 분" value={time.slice(3, 5)} onChange={event => { dirty.current = true; setTime(`${time.slice(0, 2)}:${event.target.value}`); }}>{!["00", "30"].includes(time.slice(3, 5)) && <option value={time.slice(3, 5)} disabled>{time.slice(3, 5)}분 (기존)</option>}<option value="00">00분</option><option value="30">30분</option></select>
+          </div></div>
           <label className="briefing-email-choice"><input type="checkbox" checked={emailEnabled} disabled={!emailEnabled && (!email?.verified || !email.available)} onChange={event => { dirty.current = true; setEmailEnabled(event.target.checked); }} /><span>이메일로도 받기<small>{trial ? "이번 브리핑 PDF 수신에 동의합니다." : "매주 생성된 브리핑 PDF 수신에 동의합니다."}</small></span></label>
           {emailEnabled && email && <p className="briefing-address">{email.email}</p>}
           {email && (!email.available || !email.verified) && <p className="muted">{!email.available ? "현재 이메일 발송을 이용할 수 없습니다." : "이메일을 확인한 뒤 수신을 설정할 수 있습니다."}</p>}

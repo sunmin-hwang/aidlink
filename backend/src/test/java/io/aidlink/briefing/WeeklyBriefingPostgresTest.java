@@ -68,6 +68,20 @@ class WeeklyBriefingPostgresTest {
         assertThatThrownBy(()->save(true,8,false)).isInstanceOf(ResponseStatusException.class);
         assertThatThrownBy(()->service.save(email,true,4,LocalTime.of(9,0,1),false)).isInstanceOf(ResponseStatusException.class);
     }
+    @Test void halfHourTimesAreRequiredWithoutRewritingExistingSchedules() {
+        var tx=new TransactionTemplate(manager);
+        for(var invalid:List.of(LocalTime.of(9,15),LocalTime.of(23,59),LocalTime.of(9,30,1)))
+            assertThatThrownBy(()->tx.execute(s->service.save(email,true,4,invalid,false)))
+                .isInstanceOfSatisfying(ResponseStatusException.class,e->assertThat(e.getStatusCode().value()).isEqualTo(400));
+        assertThat(count("briefing_schedule")).isZero();
+        assertThat(tx.execute(s->service.save(email,true,4,LocalTime.of(23,30),false)).time()).isEqualTo("23:30");
+        jdbc.update("UPDATE briefing_schedule SET local_time='09:15' WHERE user_id=?",id);
+        assertThat(service.get(email).time()).isEqualTo("09:15");
+        assertThat(tx.execute(s->service.save(email,false,4,LocalTime.of(9,15),false)).enabled()).isFalse();
+        assertThatThrownBy(()->tx.execute(s->service.save(email,true,4,LocalTime.of(9,15),false)))
+            .isInstanceOfSatisfying(ResponseStatusException.class,e->assertThat(e.getStatusCode().value()).isEqualTo(400));
+        assertThat(tx.execute(s->service.save(email,true,4,LocalTime.of(9,30),false)).time()).isEqualTo("09:30");
+    }
     @Test void concurrentWorkersCommitOnlyOneReportAndAdvanceSevenDays() throws Exception {
         due(); var entered=new CountDownLatch(1); var release=new CountDownLatch(1);
         doAnswer(i->{ entered.countDown(); if(!release.await(10,TimeUnit.SECONDS)) throw new IllegalStateException("timeout"); return report(); }).when(reports).createForSchedule(email,false);
