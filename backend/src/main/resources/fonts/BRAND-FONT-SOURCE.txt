@@ -1,0 +1,8 @@
+AidlinkBrand-Bold.ttf
+Derived from Google Fonts NotoSansKR[wght].ttf (TrueType/glyf).
+Upstream: https://github.com/google/fonts/tree/main/ofl/notosanskr
+Upstream Git blob: b386890ba945e1f39448a6b59f20c5d194f58808
+License: OFL-NotoSansKR.txt (SIL Open Font License 1.1).
+Conversion: fontTools 4.61.1, static wght=700; subset to AIDLINK and space.
+Renamed to Aidlink Brand Bold to distinguish this modified font.
+SHA256: 80c409fcaa9a245d95e2b1ecdf784c1e7e8aa11bf70cc8d8b7ab2ba71c56dd35

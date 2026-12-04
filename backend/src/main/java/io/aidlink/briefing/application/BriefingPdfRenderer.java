@@ -3,6 +3,7 @@ package io.aidlink.briefing.application;
 import org.apache.pdfbox.pdmodel.*;
 import org.apache.pdfbox.pdmodel.common.PDRectangle;
 import org.apache.pdfbox.pdmodel.font.PDType0Font;
+import org.apache.pdfbox.util.Matrix;
 import org.apache.pdfbox.pdmodel.interactive.action.PDActionURI;
 import org.apache.pdfbox.pdmodel.interactive.annotation.*;
 import org.springframework.stereotype.Component;
@@ -18,9 +19,9 @@ public class BriefingPdfRenderer {
         GREEN=new Color(225,242,233), AMBER=new Color(255,242,214);
     public byte[] render(PersonalBriefingService.Report report) {
         if(report.content()==null) throw new IllegalStateException("완료된 브리핑만 PDF로 받을 수 있습니다.");
-        try(var doc=new PDDocument();var fontStream=getClass().getResourceAsStream("/fonts/NanumGothic-Regular.ttf");var fallbackStream=getClass().getResourceAsStream("/fonts/AidlinkCJKFallback-Regular.ttf");var out=new ByteArrayOutputStream()) {
-            if(fontStream==null||fallbackStream==null) throw new IOException("PDF font is missing");
-            var writer=new Writer(doc,PDType0Font.load(doc,fontStream),PDType0Font.load(doc,fallbackStream),report.content().evaluationDate().toString());
+        try(var doc=new PDDocument();var fontStream=getClass().getResourceAsStream("/fonts/NanumGothic-Regular.ttf");var fallbackStream=getClass().getResourceAsStream("/fonts/AidlinkCJKFallback-Regular.ttf");var brandStream=getClass().getResourceAsStream("/fonts/AidlinkBrand-Bold.ttf");var out=new ByteArrayOutputStream()) {
+            if(fontStream==null||fallbackStream==null||brandStream==null) throw new IOException("PDF font is missing");
+            var writer=new Writer(doc,PDType0Font.load(doc,fontStream),PDType0Font.load(doc,fallbackStream),PDType0Font.load(doc,brandStream),report.content().evaluationDate().toString());
             writer.summary(report.content());
             int number=0;
             for(var item:report.content().items()) writer.card(item,++number);
@@ -34,12 +35,31 @@ public class BriefingPdfRenderer {
     private static final class Writer {
         static final float M=44,W=PDRectangle.A4.getWidth()-M*2,BOTTOM=58,CARD_WIDTH=W-36;
         final PDDocument doc;final PDType0Font font,fallback;final String date;final Map<Integer,PDType0Font> glyphFonts=new HashMap<>();
+        final PDType0Font brandFont;
         PDPage page;PDPageContentStream stream;float y;
-        Writer(PDDocument doc,PDType0Font font,PDType0Font fallback,String date)throws IOException {this.doc=doc;this.font=font;this.fallback=fallback;this.date=date;newPage(false);}
+        Writer(PDDocument doc,PDType0Font font,PDType0Font fallback,PDType0Font brandFont,String date)throws IOException {this.doc=doc;this.font=font;this.fallback=fallback;this.brandFont=brandFont;this.date=date;newPage(false);}
         void newPage(boolean report)throws IOException {
             if(stream!=null)stream.close();page=new PDPage(PDRectangle.A4);doc.addPage(page);stream=new PDPageContentStream(doc,page);
             y=PDRectangle.A4.getHeight()-M;
-            if(report) {draw("AIDLINK",M,y,10,BLUE);draw("정책 살펴보기  /  "+date,M+W-190,y,9,MUTED);rect(M,y-14,W,1,LINE);y-=34;}
+            if(report) {brand(M,y,11,BLUE);draw("정책 살펴보기  /  "+date,M+W-190,y,9,MUTED);rect(M,y-14,W,1,LINE);y-=34;}
+        }
+        void brand(float x,float baseline,float size,Color color)throws IOException {
+            stream.saveGraphicsState();
+            float scale=size/13f;
+            // The same chain mark as Navigation.tsx, expressed as PDF vector strokes.
+            stream.transform(new Matrix(scale,0,0,-scale,x-8*scale,baseline+24*scale));
+            stream.setStrokingColor(color);stream.setLineWidth(2.7f);stream.setLineCapStyle(1);stream.setLineJoinStyle(1);
+            stream.moveTo(13,9.5f);stream.lineTo(10.5f,12);
+            stream.curveTo(8.346f,14.154f,8.346f,17.646f,10.5f,19.8f);
+            stream.curveTo(12.654f,21.954f,16.146f,21.954f,18.3f,19.8f);stream.lineTo(20.7f,17.4f);
+            stream.moveTo(19,22.5f);stream.lineTo(21.5f,20);
+            stream.curveTo(23.654f,17.846f,23.654f,14.354f,21.5f,12.2f);
+            stream.curveTo(19.346f,10.046f,15.854f,10.046f,13.7f,12.2f);stream.lineTo(11.3f,14.6f);
+            stream.moveTo(12.5f,19.5f);stream.lineTo(19.5f,12.5f);stream.stroke();
+            stream.restoreGraphicsState();
+            stream.saveGraphicsState();stream.beginText();stream.setFont(brandFont,size);stream.setCharacterSpacing(.15f);
+            stream.setNonStrokingColor(color);stream.newLineAtOffset(x+24*scale,baseline);stream.showText("AIDLINK");
+            stream.endText();stream.restoreGraphicsState();
         }
         void rect(float x,float top,float width,float height,Color fill)throws IOException {stream.setNonStrokingColor(fill);stream.addRect(x,top-height,width,height);stream.fill();}
         void draw(String raw,float x,float baseline,float size,Color color)throws IOException {
@@ -75,7 +95,7 @@ public class BriefingPdfRenderer {
             for(var line:wrap(text,size,width)){if(top-size*1.55f<BOTTOM){newPage(true);top=y;}draw(line,x,top-size,size,color);top-=size*1.55f;}return top;
         }
         void summary(BriefingContent content)throws IOException {
-            rect(M,y,W,142,BLUE);draw("AIDLINK  /  POLICY BRIEFING",M+24,y-28,10,Color.WHITE);
+            rect(M,y,W,142,BLUE);brand(M+24,y-30,13,Color.WHITE);
             draw("맞춤 정책 브리핑",M+24,y-77,28,Color.WHITE);
             draw("평가 기준일 "+date+"   |   "+region(content.regionCode()),M+24,y-112,10,Color.WHITE);y-=166;
             draw("이번 브리핑",M,y,14,INK);draw("수록 "+content.items().size()+"건 / 검토 "+content.evaluatedCount()+"건",M+W-165,y,10,MUTED);y-=20;
@@ -98,7 +118,8 @@ public class BriefingPdfRenderer {
                 }
                 y-=24;
             }
-            y=paragraph(content.guidance(),M,y,10,W,MUTED)-12;
+            String guidance=content.guidance().replace("판정 결과와 조건 정리 상태를 우선하고, 같은 그룹에서는 마감이 가까운 순서로 정리합니다.","").replace("  "," ").strip();
+            y=paragraph(guidance,M,y,10,W,MUTED)-12;
             if(content.candidateLimitReached())y=paragraph("일부 정책을 검토한 결과입니다. 정책 검색에서 더 확인할 수 있습니다.",M,y,10,W,MUTED);
             if(!content.items().isEmpty())newPage(true);
         }

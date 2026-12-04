@@ -42,7 +42,7 @@ public class BriefingGenerator {
                 .limit(5).toList();
         return new BriefingContent(localNow.toLocalDate(), profile.regionCode(), available.size(),
                 unstructured.totalElements() > unstructured.content().size(),
-                "저장한 프로필과 지역 기준으로 선별한 최대 5개 정책입니다. 판정 결과와 조건 정리 상태를 우선하고, 같은 그룹에서는 마감이 가까운 순서로 정리합니다. 최종 자격과 접수 일정은 공식 기관에서 확인해 주세요.", items);
+                "저장한 프로필과 지역 기준으로 선별한 최대 5개 정책입니다. 최종 자격과 접수 일정은 공식 기관에서 확인해 주세요.", items);
     }
 
     private BriefingContent.Item item(Policy p, UserProfile profile, LocalDate date) {
