@@ -18,3 +18,9 @@ export function readBriefingId(search: string): string | null {
 export function briefingHref(id: string | null): string {
   return id && uuid.test(id) ? `/briefings?report=${encodeURIComponent(id)}` : "/briefings";
 }
+
+export function briefingFailureGuidance(subscribed: boolean, trialUsed: boolean): string {
+  if (subscribed) return "다음 일정에 다시 생성합니다.";
+  if (trialUsed) return "지난 실패 이력입니다. 성공한 브리핑을 선택해 주세요.";
+  return "체험 횟수는 유지됩니다. 받을 일정을 다시 설정해 주세요.";
+}

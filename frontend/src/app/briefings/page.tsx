@@ -6,11 +6,13 @@ import { apiFetch, ApiError, clientApiBaseUrl, parseApiResponse } from "../../li
 import { BriefingEmailControls } from "../../components/BriefingEmailControls";
 import { BriefingScheduleControls } from "../../components/BriefingScheduleControls";
 import { BriefingPolicyCard } from "../../components/BriefingPolicyCard";
-import { briefingDateLabel, briefingHref, readBriefingId, type BriefingReport, type BriefingSummary } from "../../lib/briefing-display";
+import { briefingDateLabel, briefingFailureGuidance, briefingHref, readBriefingId, type BriefingReport, type BriefingSummary } from "../../lib/briefing-display";
 import "./briefings.css";
 
 export default function BriefingsPage() {
   const [access, setAccess] = useState<boolean | null>(null);
+  const [subscribed, setSubscribed] = useState(true);
+  const [trialUsed, setTrialUsed] = useState(false);
   const [history, setHistory] = useState<BriefingSummary[]>([]);
   const [report, setReport] = useState<BriefingReport | null>(null);
   const [busy, setBusy] = useState(false);
@@ -42,12 +44,13 @@ export default function BriefingsPage() {
     async function load(initial: boolean) {
       if (loading) return; loading = true;
       try {
-        if (initial) {
-          const result = await apiFetch<{ enabled: boolean }>("/api/v1/me/briefing-access", { cache: "no-store", signal: controller.signal });
-          if (controller.signal.aborted) return; setAccess(result.enabled); setError(null);
-          allowed = result.enabled; if (!allowed) return;
-        }
-        const rows = await apiFetch<BriefingSummary[]>("/api/v1/me/briefings", { cache: "no-store", signal: controller.signal });
+        const [result, rows] = await Promise.all([
+          apiFetch<{ enabled: boolean; subscribed: boolean; trialUsed: boolean }>("/api/v1/me/briefing-access", { cache: "no-store", signal: controller.signal }),
+          apiFetch<BriefingSummary[]>("/api/v1/me/briefings", { cache: "no-store", signal: controller.signal }),
+        ]);
+        if (controller.signal.aborted) return;
+        setAccess(result.enabled); setSubscribed(result.subscribed); setTrialUsed(result.trialUsed); setError(null);
+        allowed = result.enabled; if (!allowed) return;
         if (controller.signal.aborted) return;
         setHistory(rows); setError(null);
         const id = initial ? readBriefingId(window.location.search) ?? rows[0]?.id : !selection.current ? rows[0]?.id : null;
@@ -79,7 +82,7 @@ export default function BriefingsPage() {
     finally { pdfPending.current = false; if (mounted.current) setDownloading(false); }
   }
   return <main className="page-shell shell briefings-page">
-    <header className="page-heading"><span className="eyebrow">05 — BRIEFING</span><h1>매주 도착하는<br />정책 브리핑</h1><Link href="/profile">프로필 확인·수정 →</Link></header>
+    <header className="page-heading"><span className="eyebrow">05 — BRIEFING</span><h1>{subscribed ? "매주 도착하는" : "처음 만나는"}<br />정책 브리핑</h1><Link href="/profile">프로필 확인·수정 →</Link></header>
     {error && <div className="error-banner" role="alert"><p>{error}</p>{access !== false && <button type="button" onClick={() => setAttempt(value => value + 1)}>다시 불러오기</button>}</div>}
     {access === null && !error && <p role="status">브리핑을 불러오고 있습니다.</p>}
     {access === false && <section className="empty-state"><h2>맞춤 브리핑은 구독 기능입니다.</h2><div className="briefing-links"><Link href="/auth?next=/briefings">로그인하기</Link><Link href="/policies">무료 정책 검색</Link></div></section>}
@@ -96,7 +99,7 @@ export default function BriefingsPage() {
         <section className="weekly-briefing-report" aria-label="브리핑 결과" aria-busy={busy}>
           {busy && <p role="status">브리핑을 불러오고 있습니다.</p>}
           {reportError && <div className="error-banner" role="alert"><p>{reportError}</p><button type="button" onClick={() => { if (selection.current) void openReport(selection.current); }}>다시 불러오기</button></div>}
-          {report?.status === "FAILED" && <div className="empty-state"><h2>이번 브리핑을 만들지 못했습니다.</h2><p>다음 일정에 다시 생성합니다.</p></div>}
+          {report?.status === "FAILED" && <div className="empty-state"><h2>이번 브리핑을 만들지 못했습니다.</h2><p>{briefingFailureGuidance(subscribed, trialUsed)}</p></div>}
           {report?.content && <>
             <header className="briefing-report-heading"><span className="eyebrow">WEEKLY REPORT</span><div><h2>{report.content.evaluationDate}<br />맞춤 정책 모아보기</h2><button type="button" disabled={downloading} onClick={downloadPdf}>{downloading ? "PDF 준비 중…" : "PDF 다운로드 ↓"}</button></div><p>정책 {report.content.items.length}건 · {briefingDateLabel(report.createdAt)} 기준</p></header>
             {pdfError && <div role="alert" className="error-banner">{pdfError} <button type="button" disabled={downloading} onClick={downloadPdf}>PDF 다시 받기</button></div>}
@@ -105,7 +108,7 @@ export default function BriefingsPage() {
             {report.content.items.length === 0 && <div className="empty-state"><h3>이번에 담을 정책이 없습니다.</h3><Link href="/policies">정책 검색하기 →</Link></div>}
             {report.content.items.map((item, index) => <BriefingPolicyCard key={item.policyId} item={item} index={index} />)}
           </>}
-          {!report && !busy && !reportError && <div className="empty-state"><span className="eyebrow">WEEKLY BRIEFING</span><h2>한 주의 정책을 한눈에</h2><p>설정한 요일과 시간에 브리핑이 도착합니다.</p></div>}
+          {!report && !busy && !reportError && <div className="empty-state"><span className="eyebrow">WEEKLY BRIEFING</span><h2>한 주의 정책을 한눈에</h2><p>{subscribed ? "설정한 요일과 시간에 브리핑이 도착합니다." : "무료로 한 번, 내 조건에 맞춘 브리핑을 받아보세요."}</p></div>}
         </section>
       </div>
       <details className="briefing-email-details"><summary>이메일 확인 · 발송 이력</summary><BriefingEmailControls /></details>

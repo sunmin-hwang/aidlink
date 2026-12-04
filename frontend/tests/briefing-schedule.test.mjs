@@ -6,12 +6,12 @@ import { URL } from "node:url";
 import { setImmediate } from "node:timers/promises";
 const source = readFileSync(new URL("../src/components/BriefingScheduleControls.tsx", import.meta.url), "utf8");
 const compiled = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, target: ts.ScriptTarget.ES2022 } }).outputText;
-const saved = { configured:true, available:true, enabled:true, weekday:4, time:"09:00", emailEnabled:false, nextRunAt:"2031-01-16T00:00:00Z", lastRun:null };
-function harness(write) {
+const saved = { configured:true, available:true, enabled:true, weekday:4, time:"09:00", emailEnabled:false, nextRunAt:"2031-01-16T00:00:00Z", lastRun:null, mode:"SUBSCRIPTION", trialUsed:false };
+function harness(write, initial=saved) {
   const states=[], refs=[], calls=[]; let cursor=0, refCursor=0, effect;
   const react={ useState(initial) {const i=cursor++;if(!(i in states))states[i]=initial;return [states[i],v=>{states[i]=typeof v === "function"?v(states[i]):v;}];},useRef(initial){return refs[refCursor++]??={current:initial};},useCallback(fn){return fn;},useEffect(fn){effect??=fn;} };
   const jsx=(type,props)=>({type,props});const module={exports:{}};
-  new Function("require","module","exports","setInterval","clearInterval",compiled)(name=>name==="react"?react:name==="react/jsx-runtime"?{jsx,jsxs:jsx}:name.endsWith("/api")?{apiFetch:async(path,init={})=>{calls.push({path,init});return init.method==="PUT"?write(JSON.parse(init.body)):path.endsWith("briefing-email")?{email:"qa@example.test",verified:true,available:true}:saved;}}:{briefingDateLabel:v=>v},module,module.exports,()=>1,()=>{});
+  new Function("require","module","exports","setInterval","clearInterval",compiled)(name=>name==="react"?react:name==="react/jsx-runtime"?{jsx,jsxs:jsx}:name.endsWith("/api")?{apiFetch:async(path,init={})=>{calls.push({path,init});return init.method==="PUT"?write(JSON.parse(init.body)):path.endsWith("briefing-email")?{email:"qa@example.test",verified:true,available:true}:initial;}}:{briefingDateLabel:v=>v},module,module.exports,()=>1,()=>{});
   const render=()=>{cursor=0;refCursor=0;return module.exports.BriefingScheduleControls({onFailure:()=>{}});};
   render(); return {render,calls,start:()=>effect()};
 }
@@ -40,4 +40,17 @@ test("double submission sends only one write and locks inputs until completion",
  const form=control(h,"form");form.props.onSubmit({preventDefault(){}});form.props.onSubmit({preventDefault(){}});
  assert.equal(h.calls.filter(c=>c.init.method==="PUT").length,1);assert.equal(control(h,"fieldset").props.disabled,true);
  release(saved);await setImmediate();assert.equal(control(h,"fieldset").props.disabled,false);
+});
+
+test("unused free trial keeps the single schedule and uses one-time email consent",async()=>{
+ const h=harness(async body=>({...saved,...body}),{...saved,mode:"TRIAL",configured:false});h.start();await setImmediate();
+ assert.equal(nodes(h.render(),n=>n.type==="form").length,1);
+ const text=JSON.stringify(h.render());assert.match(text,/체험 예약/);assert.match(text,/이번 브리핑 PDF/);assert.doesNotMatch(text,/매주 생성된/);
+});
+test("consumed trial never offers another schedule write and keeps report guidance",async()=>{
+ const h=harness(async()=>{throw new Error("must not write");},{...saved,mode:"TRIAL",trialUsed:true,enabled:false,nextRunAt:null});h.start();await setImmediate();
+ assert.equal(nodes(h.render(),n=>n.type==="form").length,0);
+ assert.equal(nodes(h.render(),n=>n.type==="input").length,0);
+ assert.match(JSON.stringify(h.render()),/보고서와 PDF는 계속 열람/);
+ assert.equal(h.calls.filter(c=>c.init.method==="PUT").length,0);
 });

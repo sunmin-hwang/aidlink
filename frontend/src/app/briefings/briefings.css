@@ -79,3 +79,8 @@
  .briefing-item h3 { font-size:1.22rem; }
  .briefing-conditions { padding:16px; }
 }
+
+.briefing-trial-note { color:#4c6473; font-size:.85rem; line-height:1.8; margin:18px 0 0; }
+.briefing-trial-complete { margin-top:22px; padding:18px; background:#e5f3ed; color:#28624e; line-height:1.8; }
+.briefing-trial-complete h3 { margin:0 0 10px; font-size:1rem; }
+.briefing-trial-complete p { margin:0; font-size:.85rem; }
