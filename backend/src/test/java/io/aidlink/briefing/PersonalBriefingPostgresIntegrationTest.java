@@ -51,7 +51,7 @@ class PersonalBriefingPostgresIntegrationTest {
     @Test void freeAnonymousAndAdminBoundaries() throws Exception {
         mvc.perform(get("/api/v1/policies/search")).andExpect(status().isOk());
         mvc.perform(get("/api/v1/me/briefings")).andExpect(status().isUnauthorized());
-        mvc.perform(post("/api/v1/me/briefings").with(io.aidlink.security.PostgresTestUsers.user(jdbc,OWNER,"USER")).with(csrf())).andExpect(status().isForbidden());
+        mvc.perform(post("/api/v1/me/briefings").with(io.aidlink.security.PostgresTestUsers.user(jdbc,OWNER,"USER")).with(csrf())).andExpect(status().isMethodNotAllowed());
         mvc.perform(get("/api/v1/me/briefing-access").with(io.aidlink.security.PostgresTestUsers.user(jdbc,OWNER,"USER")))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.enabled").value(false));
         mvc.perform(put("/api/v1/admin/briefing-access/"+ownerId).with(io.aidlink.security.PostgresTestUsers.user(jdbc,OWNER,"USER")).with(csrf())
@@ -97,7 +97,7 @@ class PersonalBriefingPostgresIntegrationTest {
         mvc.perform(get("/api/v1/me/briefings/"+report.id()).with(io.aidlink.security.PostgresTestUsers.user(jdbc,OWNER,"USER"))).andExpect(status().isForbidden());
         mvc.perform(get("/api/v1/me/briefings/"+report.id()+"/pdf").with(io.aidlink.security.PostgresTestUsers.user(jdbc,OWNER,"USER"))).andExpect(status().isForbidden());
         mvc.perform(get("/api/v1/me/briefings").with(io.aidlink.security.PostgresTestUsers.user(jdbc,OWNER,"USER"))).andExpect(status().isForbidden());
-        mvc.perform(post("/api/v1/me/briefings").with(io.aidlink.security.PostgresTestUsers.user(jdbc,OWNER,"USER")).with(csrf())).andExpect(status().isForbidden());
+        mvc.perform(post("/api/v1/me/briefings").with(io.aidlink.security.PostgresTestUsers.user(jdbc,OWNER,"USER")).with(csrf())).andExpect(status().isMethodNotAllowed());
         assertThat(jdbc.queryForObject("SELECT updated_by FROM briefing_test_access WHERE user_id=?",String.class,ownerId)).isEqualTo("admin");
     }
 
@@ -106,10 +106,11 @@ class PersonalBriefingPostgresIntegrationTest {
         entityManager.flush();
         jdbc.update("DELETE FROM user_profile WHERE user_id=?",ownerId);
         entityManager.clear();
-        mvc.perform(post("/api/v1/me/briefings").with(io.aidlink.security.PostgresTestUsers.user(jdbc,OWNER,"USER")).with(csrf()))
-                .andExpect(status().isConflict()).andExpect(jsonPath("$.message").value("프로필을 저장한 뒤 브리핑을 생성해 주세요."));
+        assertThatThrownBy(()->service.create(OWNER)).isInstanceOf(org.springframework.web.server.ResponseStatusException.class)
+                .hasMessageContaining("프로필을 저장한 뒤");
         profiles.update(OWNER,UserProfileService.emptyProfile());
-        mvc.perform(post("/api/v1/me/briefings").with(io.aidlink.security.PostgresTestUsers.user(jdbc,OWNER,"USER")).with(csrf())).andExpect(status().isConflict());
+        assertThatThrownBy(()->service.create(OWNER)).isInstanceOf(org.springframework.web.server.ResponseStatusException.class)
+                .hasMessageContaining("프로필을 저장한 뒤");
         assertThat(service.list(OWNER)).isEmpty();
     }
 

@@ -104,6 +104,8 @@ public class BriefingDeliveryService {
     }
 
     private Claimed claim(UUID id) {
+        var owner=jdbc.queryForList("SELECT user_id FROM personal_briefing_email_delivery WHERE id=?",Long.class,id);
+        if(owner.isEmpty()||jdbc.queryForList("SELECT id FROM app_user WHERE id=? FOR UPDATE SKIP LOCKED",Long.class,owner.getFirst()).isEmpty()) return null;
         var rows=jdbc.query("SELECT * FROM personal_briefing_email_delivery WHERE id=? AND status='SCHEDULED' AND scheduled_at<=CURRENT_TIMESTAMP FOR UPDATE SKIP LOCKED", (rs,n)->new Object[]{rs.getLong("user_id"),rs.getObject("briefing_id",UUID.class),rs.getString("recipient_email")},id);
         if(rows.isEmpty()) return null;
         Object[] row=rows.getFirst();

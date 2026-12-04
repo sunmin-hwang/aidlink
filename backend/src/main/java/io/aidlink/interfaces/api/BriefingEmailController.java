@@ -29,7 +29,8 @@ public class BriefingEmailController {
     public record Schedule(@NotNull UUID requestId,Instant scheduledAt,boolean consent) { }
     @PostMapping("/api/v1/me/briefings/{id}/deliveries")
     public ResponseEntity<BriefingDeliveryService.Delivery> schedule(Authentication auth,@PathVariable UUID id,@Valid @RequestBody Schedule request) {
-        return privateResponse(deliveries.schedule(auth.getName(),id,request.requestId(),request.scheduledAt(),request.consent()));
+        throw new org.springframework.web.server.ResponseStatusException(HttpStatus.METHOD_NOT_ALLOWED,
+            "브리핑 이메일은 주간 일정의 수신 설정에 따라 발송됩니다.");
     }
     @GetMapping("/api/v1/me/briefing-deliveries")
     public ResponseEntity<List<BriefingDeliveryService.Delivery>> list(Authentication auth) { return privateResponse(deliveries.list(auth.getName())); }

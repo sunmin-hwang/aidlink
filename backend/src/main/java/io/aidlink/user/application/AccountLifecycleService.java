@@ -67,6 +67,7 @@ public class AccountLifecycleService implements ApplicationRunner {
         Instant now=clock.instant(),due=now.plusSeconds(168*3600);
         jdbc.update("UPDATE app_user SET account_status='WITHDRAWN',withdrawal_requested_at=?,deletion_due_at=?,credential_version=credential_version+1,updated_at=? WHERE id=?",ts(now),ts(due),ts(now),userId);
         invalidate(user);
+        jdbc.update("UPDATE briefing_schedule SET enabled=false,next_run_at=NULL,updated_at=? WHERE user_id=?",ts(now),userId);
         jdbc.update("UPDATE personal_briefing_email_delivery SET status='CANCELLED',failure_message='회원탈퇴 요청으로 예약을 취소했습니다.' WHERE user_id=? AND status='SCHEDULED'",userId);
         jdbc.update("UPDATE policy_briefing_delivery d SET status='CANCELLED',failure_reason='회원탈퇴 요청으로 예약을 취소했습니다.',updated_at=? FROM policy_subscription s WHERE d.subscription_id=s.id AND s.user_id=? AND d.status='SCHEDULED'",ts(now),userId);
         jdbc.update("DELETE FROM account_email_change_notice WHERE user_id=? AND status='QUEUED'",userId);

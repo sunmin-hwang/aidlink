@@ -58,8 +58,8 @@ public class BriefingMailGateway {
             helper.setText("요청하신 맞춤 정책 브리핑 PDF를 첨부했습니다.\n"+
                     "생성 당시 저장한 프로필과 정책 기준이며 현재의 자격이나 신청 가능 여부를 확정하지 않습니다.\n"+
                     "최종 자격과 일정은 PDF의 공식 원문에서 확인해 주세요.\n\n"+
-                    "이 메일은 브리핑 화면에서 수신에 동의하여 요청한 1회 발송입니다.\n"+
-                    "예약 취소와 발송 이력은 로그인 후 정책 브리핑 탭에서 확인할 수 있습니다.\n\n발송 요청: "+deliveryId);
+                    "수신에 동의한 맞춤 브리핑 PDF를 보내드립니다.\n"+
+                    "일정 변경·일시중지와 발송 이력은 로그인 후 정책 브리핑에서 확인할 수 있습니다.\n\n발송 요청: "+deliveryId);
             helper.addAttachment("aidlink-briefing-"+report.id()+".pdf",new ByteArrayResource(pdf),"application/pdf");
             message.setHeader("Message-ID","<"+deliveryId+"@aidlink.local>");
             message.setHeader("Resend-Idempotency-Key","briefing-delivery/"+deliveryId);

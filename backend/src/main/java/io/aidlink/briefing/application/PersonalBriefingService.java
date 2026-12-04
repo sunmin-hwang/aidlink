@@ -49,6 +49,14 @@ public class PersonalBriefingService {
                 ON CONFLICT(user_id) DO UPDATE SET enabled=EXCLUDED.enabled,
                     updated_by=EXCLUDED.updated_by, updated_at=EXCLUDED.updated_at
                 """, userId, enabled, admin, java.sql.Timestamp.from(Instant.now()));
+        if (!enabled) {
+            jdbc.update("UPDATE briefing_schedule SET enabled=false,next_run_at=NULL,updated_at=CURRENT_TIMESTAMP WHERE user_id=?",userId);
+            jdbc.update("""
+                UPDATE personal_briefing_email_delivery d SET status='CANCELLED',failure_message='브리핑 이용 권한이 변경되었습니다.'
+                WHERE d.user_id=? AND d.status='SCHEDULED'
+                AND EXISTS(SELECT 1 FROM briefing_schedule_run r WHERE r.delivery_id=d.id)
+                """,userId);
+        }
         return new Access(enabled, "TEST_GRANT");
     }
 
@@ -67,7 +75,7 @@ public class PersonalBriefingService {
                 .stream().findFirst().orElseThrow(() -> error(HttpStatus.NOT_FOUND, "브리핑을 찾을 수 없습니다."));
     }
 
-    @Transactional
+    @Transactional(noRollbackFor = ResponseStatusException.class)
     public Report create(String email) {
         var user = user(email);
         lockUser(user.getId()); // Serializes creation with grant/revocation and concurrent generation.

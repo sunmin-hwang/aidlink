@@ -84,6 +84,9 @@ aidlink:
       from: ${AIDLINK_ACCOUNT_MAIL_FROM:}
       allowed-recipients: ${AIDLINK_ACCOUNT_MAIL_ALLOWED_RECIPIENTS:}
   briefing:
+    schedule:
+      enabled: ${AIDLINK_BRIEFING_SCHEDULING_ENABLED:false}
+      poll-ms: ${AIDLINK_BRIEFING_POLL_MS:10000}
     mail:
       enabled: ${AIDLINK_BRIEFING_MAIL_ENABLED:false}
       scheduling-enabled: ${AIDLINK_BRIEFING_MAIL_SCHEDULING_ENABLED:false}

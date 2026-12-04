@@ -33,7 +33,10 @@ public class PersonalBriefingController {
                 .body(pdf.render(report));
     }
     @PostMapping("/api/v1/me/briefings")
-    public ResponseEntity<PersonalBriefingService.Report> create(Authentication auth) { return privateResponse(service.create(auth.getName())); }
+    public ResponseEntity<PersonalBriefingService.Report> create(Authentication auth) {
+        throw new org.springframework.web.server.ResponseStatusException(
+            org.springframework.http.HttpStatus.METHOD_NOT_ALLOWED,"브리핑은 설정한 요일과 시간에 자동으로 생성됩니다.");
+    }
 
     public record GrantRequest(@NotNull Boolean enabled) { }
     @PutMapping("/api/v1/admin/briefing-access/{userId}")
