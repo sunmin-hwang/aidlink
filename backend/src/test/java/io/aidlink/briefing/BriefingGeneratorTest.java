@@ -32,7 +32,7 @@ class BriefingGeneratorTest {
                 .thenReturn(new PageResult<>(raw,25,0,100));
         var profile=new io.aidlink.user.domain.UserProfile(null,"SEOUL",null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null);
         var result=new BriefingGenerator(catalog,engine).generate(profile,Instant.parse("2026-11-27T00:00:00Z"));
-        assertThat(result.items()).hasSize(20);
+        assertThat(result.items()).hasSize(5);
         assertThat(result.items().subList(0,4)).extracting(BriefingContent.Item::policyId)
                 .containsExactly(104L,103L,102L,101L);
         var draft=result.items().get(3);
@@ -105,7 +105,8 @@ class BriefingGeneratorTest {
         when(catalog.findPage(any(),any(),anyList(),any(),anyInt(),anyInt(),any()))
                 .thenReturn(new PageResult<>(List.of(policy(1000,PolicyAnalysisStatus.RAW,null,null,"")),500,0,100));
         var content=new BriefingGenerator(catalog,engine).generate(UserProfileService.emptyProfile(),Instant.now());
-        assertThat(content.items()).hasSize(20);
+        assertThat(content.items()).hasSize(5);
+        assertThat(content.guidance()).contains("최대 5개");
         assertThat(content.evaluatedCount()).isEqualTo(26);
         assertThat(content.candidateLimitReached()).isTrue();
     }

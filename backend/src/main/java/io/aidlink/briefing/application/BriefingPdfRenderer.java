@@ -90,7 +90,7 @@ public class BriefingPdfRenderer {
             } else {
                 draw("먼저 확인할 정책",M,y,14,INK);y-=22;
                 int n=0;
-                for(var item:content.items().subList(0,Math.min(4,content.items().size()))) {
+                for(var item:content.items().subList(0,Math.min(5,content.items().size()))) {
                     var titles=wrap(item.name(),11,W-165);float height=Math.max(52,Math.min(2,titles.size())*17+19);
                     rect(M,y,W,height,n%2==0?CHECK:Color.WHITE);draw(String.format("%02d",++n),M+12,y-24,11,BLUE);
                     for(int j=0;j<Math.min(2,titles.size());j++)draw(titles.get(j)+(j==1&&titles.size()>2?" …":""),M+42,y-22-j*17,11,INK);

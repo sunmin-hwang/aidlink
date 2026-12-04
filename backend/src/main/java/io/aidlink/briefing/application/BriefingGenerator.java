@@ -39,10 +39,10 @@ public class BriefingGenerator {
                         .thenComparing(BriefingContent.Item::applicationEnd, Comparator.nullsLast(Comparator.naturalOrder()))
                         .thenComparing(BriefingContent.Item::name)
                         .thenComparingLong(BriefingContent.Item::policyId))
-                .limit(20).toList();
+                .limit(5).toList();
         return new BriefingContent(localNow.toLocalDate(), profile.regionCode(), available.size(),
                 unstructured.totalElements() > unstructured.content().size(),
-                "저장한 프로필과 지역 기준으로 선별한 최대 20개 정책입니다. 판정 결과와 조건 정리 상태를 우선하고, 같은 그룹에서는 마감이 가까운 순서로 정리합니다. 구조화 조건이 없는 정책은 기한순 최대 100개를 확인합니다. 검토 중인 조건과 확인 필요는 신청 가능 판정이 아닙니다. 최종 자격과 접수 일정은 공식 기관에서 확인해 주세요.", items);
+                "저장한 프로필과 지역 기준으로 선별한 최대 5개 정책입니다. 판정 결과와 조건 정리 상태를 우선하고, 같은 그룹에서는 마감이 가까운 순서로 정리합니다. 최종 자격과 접수 일정은 공식 기관에서 확인해 주세요.", items);
     }
 
     private BriefingContent.Item item(Policy p, UserProfile profile, LocalDate date) {
