@@ -40,9 +40,20 @@ with tempfile.TemporaryDirectory(prefix="aidlink-compose-check-") as directory:
     backend = lean["services"]["backend"]["environment"]
     assert str(backend["AIDLINK_BOOTSTRAP_ADMIN_ENABLED"]).lower() == "false"
     assert str(backend["AIDLINK_REGISTRATION_ENABLED"]).lower() == "false"
+    assert str(backend["AIDLINK_GOV24_SCHEDULING_ENABLED"]).lower() == "true"
     assert backend["AIDLINK_ACCOUNT_PUBLIC_BASE_URL"] == "https://aidlink.example.com"
     assert lean["services"]["frontend"]["environment"]["NEXT_PUBLIC_API_BASE_URL"] == ""
     assert lean["services"]["backend"]["platform"] == "linux/arm64"
+
+    # Collection defaults on even when the flag is omitted, with an explicit off switch.
+    flag = "AIDLINK_GOV24_SCHEDULING_ENABLED=true"
+    env_file.write_text(example.replace(flag + "\n", ""), encoding="utf-8")
+    assert str(config("docker-compose.aws-lean.yml")["services"]["backend"]["environment"]
+               ["AIDLINK_GOV24_SCHEDULING_ENABLED"]).lower() == "true"
+    env_file.write_text(example.replace(flag, "AIDLINK_GOV24_SCHEDULING_ENABLED=false"), encoding="utf-8")
+    assert str(config("docker-compose.aws-lean.yml")["services"]["backend"]["environment"]
+               ["AIDLINK_GOV24_SCHEDULING_ENABLED"]).lower() == "false"
+    env_file.write_text(example, encoding="utf-8")
 
     assert render("docker-compose.aws-monitoring.yml").returncode != 0, \
         "Monitoring must reject an empty admin password"

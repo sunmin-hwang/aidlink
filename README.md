@@ -36,29 +36,25 @@ AIDLINK는 공공지원 정책을 검색하고 사용자 프로필과 정책 조
 | 브리핑 메일 | 공통 SMTP와 `AIDLINK_BRIEFING_MAIL_*`; 웹/PDF와 실제 메일 발송은 구분 |
 | 모니터링 | `AIDLINK_MONITORING_ENABLED=true`, `GRAFANA_ADMIN_PASSWORD` |
 
-기본값은 외부 메일·수집·링크 점검·모니터링·초기 계정 생성을 끈 상태입니다. 외부 API/SMTP 없이도 샘플 정책과 새로 만든 계정으로 기본 웹 흐름을 확인할 수 있습니다. 새 DB는 운영 DB의 전체 정책·사용자·구독 권한을 포함하지 않으며, 초기 관리자 생성만으로 브리핑 구독 권한까지 부여되는 것은 아닙니다. OpenAI 자동 처리·Redis·OTLP는 AWS lean 실행에서 비활성화되어 있습니다.
+정부24 자동 수집은 기본으로 켜져 있으므로 실행 전에 수집 키를 입력합니다. 외부 메일·링크 점검·모니터링·초기 계정 생성은 기본으로 꺼져 있습니다. 수집 키 없이 샘플 정책만 확인하려면 `AIDLINK_GOV24_SCHEDULING_ENABLED=false`로 설정합니다. 새 DB는 운영 DB의 전체 정책·사용자·구독 권한을 포함하지 않으며, 초기 관리자 생성만으로 브리핑 구독 권한까지 부여되는 것은 아닙니다.
 
-정책 수집 키는 공공데이터포털, 메일 키는 Resend 등의 SMTP 제공자에서 준비합니다. 수신자 제한·발신 주소 설정은 아래 메일 절차를 따릅니다. 비밀번호/API 키에 `$`·`#`가 있으면 dotenv의 작은따옴표로 감쌉니다. 예: `AIDLINK_DB_PASSWORD='your-value'`. 환경 파일은 Bash로 `source`하지 않고 Docker Compose의 `--env-file`로 읽습니다.
+전달받은 정책 수집 키와 SMTP 키는 아래 위치에 입력합니다. 수신자 제한·발신 주소 설정은 아래 메일 절차를 따릅니다. 비밀번호/API 키에 `$`·`#`가 있으면 dotenv의 작은따옴표로 감쌉니다. 예: `AIDLINK_DB_PASSWORD='your-value'`. 환경 파일은 Bash로 `source`하지 않고 Docker Compose의 `--env-file`로 읽습니다.
 
-### 외부 연동 자격 증명과 전달 형식
+### API 키와 메일 설정 입력 위치
 
-외부 연동을 재현할 때는 아래 설정을 비공개 경로로 전달합니다. 실제 키·비밀번호는 README·저장소·이미지 빌드 인수에 넣지 않습니다.
+서버 `/opt/aidlink/.env.aws`에 다음 값을 한 줄씩 작성합니다. 실제 키는 Git에 올리지 않습니다.
 
-| 연동 | 비밀값 | 함께 지정할 설정 |
-| --- | --- | --- |
-| 정부24 정책 수집 | `AIDLINK_GOV24_SERVICE_KEY` | `AIDLINK_GOV24_SCHEDULING_ENABLED=true` |
-| 계정·브리핑 메일 | `AIDLINK_SMTP_PASSWORD` — Resend SMTP에서는 발송용 API 키 | `AIDLINK_SMTP_HOST/PORT/USERNAME/AUTH/STARTTLS`, 인증된 발신 주소, 발송 활성화·수신 허용 설정 |
-| OpenAI | 현재 AWS 구성에서는 필요 없음 | Compose에서 OpenAI와 AI 자동 처리를 비활성화하므로 키를 전달해도 활성화되지 않음 |
+| 사용할 값 | `.env.aws`의 입력 항목 |
+| --- | --- |
+| 정부24 일반 인증키의 Decoding 값 | `AIDLINK_GOV24_SERVICE_KEY` |
+| Resend 발송용 API 키 | `AIDLINK_SMTP_PASSWORD` |
+| SMTP 접속 설정 | `AIDLINK_SMTP_HOST=smtp.resend.com`, `AIDLINK_SMTP_PORT=587`, `AIDLINK_SMTP_USERNAME=resend`, `AIDLINK_SMTP_AUTH=true`, `AIDLINK_SMTP_STARTTLS=true` |
+| 해당 키로 발송 가능한 인증된 발신 주소 | `AIDLINK_ACCOUNT_MAIL_FROM`, `AIDLINK_BRIEFING_MAIL_FROM` |
+| 시험 메일을 받을 주소 | `AIDLINK_ACCOUNT_MAIL_ALLOWED_RECIPIENTS`, `AIDLINK_BRIEFING_MAIL_ALLOWED_RECIPIENTS` |
 
-여러 환경변수를 한 줄로 전달할 때는 `KEY=value // KEY=value` 형식을 사용합니다. 다음은 정부24 수집과 지정한 수신자에 대한 계정·브리핑 메일을 켜는 항목입니다. `YOUR_...`는 사용할 실제 값으로 바꿉니다.
+메일을 사용할 때는 `AIDLINK_ACCOUNT_MAIL_ENABLED=true`, `AIDLINK_BRIEFING_MAIL_ENABLED=true`, `AIDLINK_BRIEFING_MAIL_SCHEDULING_ENABLED=true`로 설정하고, 가입도 허용하려면 `AIDLINK_REGISTRATION_ENABLED=true`로 설정합니다. 지정 주소로만 시험할 때는 `AIDLINK_MAIL_ALLOW_ANY_RECIPIENT=false`를 유지합니다. 전체 항목과 기본값은 [.env.aws.example](.env.aws.example), 수신 범위 변경은 아래 메일 설정 절을 참고합니다.
 
-```text
-AIDLINK_GOV24_SERVICE_KEY=YOUR_GOV24_KEY // AIDLINK_GOV24_SCHEDULING_ENABLED=true // AIDLINK_SMTP_HOST=smtp.resend.com // AIDLINK_SMTP_PORT=587 // AIDLINK_SMTP_USERNAME=resend // AIDLINK_SMTP_PASSWORD=YOUR_SMTP_API_KEY // AIDLINK_SMTP_AUTH=true // AIDLINK_SMTP_STARTTLS=true // AIDLINK_ACCOUNT_MAIL_ENABLED=true // AIDLINK_ACCOUNT_MAIL_FROM=YOUR_VERIFIED_SENDER_EMAIL // AIDLINK_ACCOUNT_MAIL_ALLOWED_RECIPIENTS=YOUR_TEST_RECIPIENT_EMAIL // AIDLINK_REGISTRATION_ENABLED=true // AIDLINK_BRIEFING_MAIL_ENABLED=true // AIDLINK_BRIEFING_MAIL_FROM=YOUR_VERIFIED_SENDER_EMAIL // AIDLINK_BRIEFING_MAIL_ALLOWED_RECIPIENTS=YOUR_TEST_RECIPIENT_EMAIL // AIDLINK_BRIEFING_SCHEDULING_ENABLED=true // AIDLINK_BRIEFING_MAIL_SCHEDULING_ENABLED=true // AIDLINK_MAIL_ALLOW_ANY_RECIPIENT=false
-```
-
-`//`는 전달할 때만 쓰는 항목 구분자입니다. 서버의 `.env.aws`에는 [Compose 환경 파일 형식](https://docs.docker.com/compose/how-tos/environment-variables/variable-interpolation/#env-file-syntax)에 따라 각 `KEY=value`를 **한 줄씩** 작성합니다. 값에 포함된 `https://` 같은 URL은 그대로 유지합니다. 발신 주소는 해당 SMTP 키로 발송이 허용된 인증 주소를 사용하고, 수신 허용 목록에는 실제 시험할 주소를 넣습니다. 정부24 수집이나 메일이 필요 없다면 해당 연동의 키를 비우고 활성화 값을 `false`로 유지합니다. 상세 항목과 기본값은 [.env.aws.example](.env.aws.example)에 있습니다.
-
-`AIDLINK_DOMAIN`과 `AIDLINK_DB_URL/USERNAME/PASSWORD`는 **새 도메인·RDS에 맞게 작성**합니다. 초기 관리자 계정·Grafana 암호도 해당 배포에서 정합니다. 기존 운영 DB의 접속 정보, AWS 인증키, SSH 개인키, GitHub 토큰을 외부 연동 키와 함께 복사하지 않습니다. 확인용으로 발급한 API/SMTP 키는 사용이 끝나면 회수하거나 교체합니다.
+`AIDLINK_DOMAIN`과 `AIDLINK_DB_URL/USERNAME/PASSWORD`는 새 도메인·RDS에 맞게 작성합니다. 초기 관리자 계정·Grafana 암호도 해당 배포에서 정합니다.
 
 ## 1. 배포 구조
 
@@ -231,13 +227,13 @@ AIDLINK_DOMAIN=YOUR_DOMAIN
 AIDLINK_DB_URL=jdbc:postgresql://YOUR_RDS_ENDPOINT:5432/aidlink?sslmode=require
 AIDLINK_DB_USERNAME=aidlink_admin
 AIDLINK_DB_PASSWORD=YOUR_RDS_PASSWORD
-AIDLINK_GOV24_SERVICE_KEY=
-AIDLINK_GOV24_SCHEDULING_ENABLED=false
+AIDLINK_GOV24_SERVICE_KEY=YOUR_GOV24_DECODING_KEY
+AIDLINK_GOV24_SCHEDULING_ENABLED=true
 ```
 
 - `AIDLINK_DOMAIN`은 `https://`나 경로 없이 호스트 이름만 입력합니다.
 - DB URL은 Terraform의 `jdbc_url` 출력과 일치시킵니다. 비밀번호는 URL에 넣지 않습니다.
-- 정부24 키는 실제 수집을 준비한 뒤 넣을 수 있습니다.
+- 정부24 키는 실행 전에 입력합니다. 수집하지 않을 때만 `AIDLINK_GOV24_SCHEDULING_ENABLED=false`로 끕니다.
 - 공개 프론트엔드 변수나 GitHub 코드·Actions 로그에 DB 비밀번호와 API 키를 넣지 않습니다.
 - 경량 Compose가 JVM, DB 풀, Secure Cookie·동일 출처 API·공개 계정 링크 URL·03:00 수집 시각을 설정합니다. 이 값들을 환경 파일에서 중복 지정하지 않습니다.
 
@@ -366,10 +362,9 @@ curl -fsS 'https://YOUR_DOMAIN/api/v1/policies/search?page=0&size=5'
 
 ### 인증키 준비
 
-1. [공공데이터포털의 대한민국 공공서비스 정보 API](https://www.data.go.kr/data/15113968/openapi.do)를 활용 신청합니다.
-2. 승인된 일반 인증키의 **Decoding 값**을 서버 `.env.aws`의 `AIDLINK_GOV24_SERVICE_KEY`에 넣습니다. 이 프로젝트는 `/gov24/v3/serviceList`, `/gov24/v3/serviceDetail`을 사용합니다.
-3. 실제 수집 준비가 끝나면 `AIDLINK_GOV24_SCHEDULING_ENABLED=true`로 바꿉니다.
-4. 다음 명령으로 백엔드 컨테이너를 다시 생성합니다. 단순 `restart`만으로 환경 파일 변경이 반영되지는 않습니다.
+1. 전달받은 정부24 일반 인증키의 **Decoding 값**을 서버 `.env.aws`의 `AIDLINK_GOV24_SERVICE_KEY`에 넣습니다. 직접 키를 발급하려면 [공공데이터포털의 대한민국 공공서비스 정보 API](https://www.data.go.kr/data/15113968/openapi.do)에서 활용 신청합니다. 이 프로젝트는 `/gov24/v3/serviceList`, `/gov24/v3/serviceDetail`을 사용합니다.
+2. `AIDLINK_GOV24_SCHEDULING_ENABLED=true`가 기본값입니다. 유효한 키를 입력하면 아래 일정에 따라 자동 수집합니다. 수집을 멈추려면 `false`로 설정합니다.
+3. 이미 실행 중인 서버의 환경 파일을 수정했다면 다음 명령으로 백엔드 컨테이너를 다시 생성합니다. 단순 `restart`만으로 환경 파일 변경이 반영되지는 않습니다.
 
 ```bash
 cd /opt/aidlink
