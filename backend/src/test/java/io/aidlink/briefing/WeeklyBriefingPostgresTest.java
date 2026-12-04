@@ -18,6 +18,11 @@ import static org.mockito.Mockito.*;
 /** Uses only its own UUID account on the supplied existing database. No app/scheduler starts. */
 @EnabledIfEnvironmentVariable(named="AIDLINK_WEEKLY_DB_TEST", matches="true")
 class WeeklyBriefingPostgresTest {
+    @BeforeAll static void migrateSchema() {
+        // A fresh CI database must not depend on another test class running first.
+        org.flywaydb.core.Flyway.configure().dataSource(System.getenv("AIDLINK_DB_URL"),
+            System.getenv("AIDLINK_DB_USERNAME"),System.getenv("AIDLINK_DB_PASSWORD")).load().migrate();
+    }
     JdbcTemplate jdbc; DataSourceTransactionManager manager; WeeklyBriefingService service;
     PersonalBriefingService reports; BriefingDeliveryService deliveries; BriefingMailGateway mail;
     String email; long id;
@@ -43,6 +48,14 @@ class WeeklyBriefingPostgresTest {
         return new TransactionTemplate(manager).execute(tx->service.save(email,enabled,day,LocalTime.of(9,0),emailEnabled));
     }
     void due() { save(true,4,false); jdbc.update("UPDATE briefing_schedule SET next_run_at=? WHERE user_id=?",Timestamp.from(now.minusSeconds(1)),id); }
+    void runDue() {
+        // Exercise the same transactional worker on this fixture only. Never scan
+        // or change another account's due schedule on an existing development DB.
+        try {
+            new TransactionTemplate(manager).executeWithoutResult(tx->
+                org.springframework.test.util.ReflectionTestUtils.invokeMethod(service,"process",id,now));
+        } catch(RuntimeException expectedRollback) { /* Same rollback/retry boundary as processDue. */ }
+    }
     int count(String table) { return jdbc.queryForObject("SELECT count(*) FROM "+table+" WHERE user_id=?",Integer.class,id); }
     @Test void oneWeekdayIdempotentSavePauseAndResume() {
         assertThat(service.get(email).configured()).isFalse();
@@ -60,35 +73,35 @@ class WeeklyBriefingPostgresTest {
         doAnswer(i->{ entered.countDown(); if(!release.await(10,TimeUnit.SECONDS)) throw new IllegalStateException("timeout"); return report(); }).when(reports).create(email);
         var pool=Executors.newFixedThreadPool(2);
         try {
-            var first=pool.submit(()->service.processDue()); assertThat(entered.await(10,TimeUnit.SECONDS)).isTrue();
-            var second=pool.submit(()->service.processDue()); second.get(10,TimeUnit.SECONDS); release.countDown(); first.get(10,TimeUnit.SECONDS);
-            service.processDue();
+            var first=pool.submit(()->runDue()); assertThat(entered.await(10,TimeUnit.SECONDS)).isTrue();
+            var second=pool.submit(()->runDue()); second.get(10,TimeUnit.SECONDS); release.countDown(); first.get(10,TimeUnit.SECONDS);
+            runDue();
             assertThat(count("personal_briefing")).isEqualTo(1); assertThat(count("briefing_schedule_run")).isEqualTo(1);
             assertThat(service.get(email).nextRunAt()).isEqualTo(Instant.parse("2031-01-16T00:00:00Z"));
         } finally { release.countDown(); pool.shutdownNow(); }
     }
     @Test void changingWeekdayAfterACompletedRunCannotGenerateTwiceInOneWeek() {
-        due(); service.processDue();
+        due(); runDue();
         assertThat(save(true,5,false).nextRunAt()).isEqualTo(Instant.parse("2031-01-17T00:00:00Z"));
-        service.processDue(); assertThat(count("personal_briefing")).isEqualTo(1);
+        runDue(); assertThat(count("personal_briefing")).isEqualTo(1);
     }
     @Test void rollbackRemovesPartialReportThenRetryCommitsOnce() {
         due(); doAnswer(i->{report();throw new IllegalStateException("synthetic failure");}).when(reports).create(email);
-        service.processDue(); assertThat(count("personal_briefing")).isZero(); assertThat(count("briefing_schedule_run")).isZero();
-        doAnswer(i->report()).when(reports).create(email); service.processDue();service.processDue();
+        runDue(); assertThat(count("personal_briefing")).isZero(); assertThat(count("briefing_schedule_run")).isZero();
+        doAnswer(i->report()).when(reports).create(email); runDue();runDue();
         assertThat(count("personal_briefing")).isEqualTo(1);
     }
     @Test void missingProfileSkipsAndRevocationStops() {
-        due(); doThrow(new ResponseStatusException(HttpStatus.CONFLICT)).when(reports).create(email);service.processDue();
+        due(); doThrow(new ResponseStatusException(HttpStatus.CONFLICT)).when(reports).create(email);runDue();
         assertThat(service.get(email).lastRun().status()).isEqualTo("SKIPPED_PROFILE");
         assertThat(service.get(email).nextRunAt()).isAfter(now);
         jdbc.update("UPDATE briefing_schedule SET next_run_at=? WHERE user_id=?",Timestamp.from(now.minusSeconds(1)),id);
-        jdbc.update("UPDATE briefing_test_access SET enabled=false WHERE user_id=?",id);service.processDue();
+        jdbc.update("UPDATE briefing_test_access SET enabled=false WHERE user_id=?",id);runDue();
         assertThat(jdbc.queryForObject("SELECT enabled FROM briefing_schedule WHERE user_id=?",Boolean.class,id)).isFalse();
     }
     @Test void restartCatchesOnlyLatestWeekAndChangedEmailDoesNotSend() {
         save(true,4,true);jdbc.update("UPDATE briefing_schedule SET next_run_at=?,consent_email='old@example.test' WHERE user_id=?",Timestamp.from(now.minus(Duration.ofDays(60))),id);
-        service.processDue(); service.processDue();
+        runDue(); runDue();
         assertThat(count("personal_briefing")).isEqualTo(1); assertThat(service.get(email).lastRun().scheduledFor()).isEqualTo(now.minusSeconds(1));
         verifyNoInteractions(deliveries);
     }
@@ -99,7 +112,7 @@ class WeeklyBriefingPostgresTest {
             jdbc.update("INSERT INTO personal_briefing_email_delivery(id,user_id,briefing_id,request_id,recipient_email,consented_at,scheduled_at,status,created_at) VALUES(?,?,?,?,?,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP,'SCHEDULED',CURRENT_TIMESTAMP)",key,id,report,UUID.randomUUID(),email);
             return new BriefingDeliveryService.Delivery(key,report,"SCHEDULED",now,null,0,null);
         });
-        service.processDue();assertThat(count("personal_briefing_email_delivery")).isEqualTo(1);
+        runDue();assertThat(count("personal_briefing_email_delivery")).isEqualTo(1);
         when(mail.available(email)).thenReturn(false);save(false,4,true);
         assertThat(jdbc.queryForObject("SELECT status FROM personal_briefing_email_delivery WHERE user_id=?",String.class,id)).isEqualTo("CANCELLED");
     }
