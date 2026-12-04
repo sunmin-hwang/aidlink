@@ -6,7 +6,6 @@ import { serverApiBaseUrl } from "../../../lib/api";
 import {
   applicationMethodDescription,
   officialUpdateDate,
-  collectionCheckedAt,
   regionLabel,
   splitPolicyText,
   summarizePolicyText,
@@ -174,7 +173,6 @@ export default async function PolicyDetailPage({ params }: { params: Params }) {
               <div><dt>필요서류</dt><ApplicationDetailValue label="필요서류" value={policy.requiredDocuments} /></div>
               <div><dt>제공기관</dt><dd>{policy.provider}</dd></div>
               <div><dt>공식 정보 수정일</dt><dd>{officialUpdateDate(policy.sourceUpdatedAt)}</dd></div>
-              <div><dt>수집 확인</dt><dd>{collectionCheckedAt(policy.lastCollectedAt)}</dd></div>
             </dl>
           </section>
           <div className="detail-actions">
