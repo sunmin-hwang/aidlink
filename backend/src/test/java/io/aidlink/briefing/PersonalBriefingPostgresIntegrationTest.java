@@ -53,7 +53,7 @@ class PersonalBriefingPostgresIntegrationTest {
         mvc.perform(get("/api/v1/me/briefings")).andExpect(status().isUnauthorized());
         mvc.perform(post("/api/v1/me/briefings").with(io.aidlink.security.PostgresTestUsers.user(jdbc,OWNER,"USER")).with(csrf())).andExpect(status().isMethodNotAllowed());
         mvc.perform(get("/api/v1/me/briefing-access").with(io.aidlink.security.PostgresTestUsers.user(jdbc,OWNER,"USER")))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.enabled").value(false));
+                .andExpect(status().isOk()).andExpect(jsonPath("$.enabled").value(true)).andExpect(jsonPath("$.subscribed").value(false));
         mvc.perform(put("/api/v1/admin/briefing-access/"+ownerId).with(io.aidlink.security.PostgresTestUsers.user(jdbc,OWNER,"USER")).with(csrf())
                 .contentType("application/json").content("{\"enabled\":true}"))
                 .andExpect(status().isForbidden());
@@ -96,7 +96,7 @@ class PersonalBriefingPostgresIntegrationTest {
         service.setAccess(ownerId,false,"admin");
         mvc.perform(get("/api/v1/me/briefings/"+report.id()).with(io.aidlink.security.PostgresTestUsers.user(jdbc,OWNER,"USER"))).andExpect(status().isForbidden());
         mvc.perform(get("/api/v1/me/briefings/"+report.id()+"/pdf").with(io.aidlink.security.PostgresTestUsers.user(jdbc,OWNER,"USER"))).andExpect(status().isForbidden());
-        mvc.perform(get("/api/v1/me/briefings").with(io.aidlink.security.PostgresTestUsers.user(jdbc,OWNER,"USER"))).andExpect(status().isForbidden());
+        mvc.perform(get("/api/v1/me/briefings").with(io.aidlink.security.PostgresTestUsers.user(jdbc,OWNER,"USER"))).andExpect(status().isOk()).andExpect(jsonPath("$").isEmpty());
         mvc.perform(post("/api/v1/me/briefings").with(io.aidlink.security.PostgresTestUsers.user(jdbc,OWNER,"USER")).with(csrf())).andExpect(status().isMethodNotAllowed());
         assertThat(jdbc.queryForObject("SELECT updated_by FROM briefing_test_access WHERE user_id=?",String.class,ownerId)).isEqualTo("admin");
     }

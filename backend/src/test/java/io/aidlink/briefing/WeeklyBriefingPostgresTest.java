@@ -36,7 +36,7 @@ class WeeklyBriefingPostgresTest {
         reports=mock(PersonalBriefingService.class); deliveries=mock(BriefingDeliveryService.class); mail=mock(BriefingMailGateway.class);
         when(mail.available(email)).thenReturn(true);
         service=new WeeklyBriefingService(jdbc,reports,deliveries,mail,Clock.fixed(now,ZoneOffset.UTC),manager,true);
-        doAnswer(invocation->report()).when(reports).create(email);
+        doAnswer(invocation->report()).when(reports).createForSchedule(email,false);
     }
     @AfterEach void cleanup() { if(jdbc!=null && id!=0) jdbc.update("DELETE FROM app_user WHERE id=? AND email=?",id,email); }
     PersonalBriefingService.Report report() {
@@ -70,7 +70,7 @@ class WeeklyBriefingPostgresTest {
     }
     @Test void concurrentWorkersCommitOnlyOneReportAndAdvanceSevenDays() throws Exception {
         due(); var entered=new CountDownLatch(1); var release=new CountDownLatch(1);
-        doAnswer(i->{ entered.countDown(); if(!release.await(10,TimeUnit.SECONDS)) throw new IllegalStateException("timeout"); return report(); }).when(reports).create(email);
+        doAnswer(i->{ entered.countDown(); if(!release.await(10,TimeUnit.SECONDS)) throw new IllegalStateException("timeout"); return report(); }).when(reports).createForSchedule(email,false);
         var pool=Executors.newFixedThreadPool(2);
         try {
             var first=pool.submit(()->runDue()); assertThat(entered.await(10,TimeUnit.SECONDS)).isTrue();
@@ -86,13 +86,13 @@ class WeeklyBriefingPostgresTest {
         runDue(); assertThat(count("personal_briefing")).isEqualTo(1);
     }
     @Test void rollbackRemovesPartialReportThenRetryCommitsOnce() {
-        due(); doAnswer(i->{report();throw new IllegalStateException("synthetic failure");}).when(reports).create(email);
+        due(); doAnswer(i->{report();throw new IllegalStateException("synthetic failure");}).when(reports).createForSchedule(email,false);
         runDue(); assertThat(count("personal_briefing")).isZero(); assertThat(count("briefing_schedule_run")).isZero();
-        doAnswer(i->report()).when(reports).create(email); runDue();runDue();
+        doAnswer(i->report()).when(reports).createForSchedule(email,false); runDue();runDue();
         assertThat(count("personal_briefing")).isEqualTo(1);
     }
     @Test void missingProfileSkipsAndRevocationStops() {
-        due(); doThrow(new ResponseStatusException(HttpStatus.CONFLICT)).when(reports).create(email);runDue();
+        due(); doThrow(new ResponseStatusException(HttpStatus.CONFLICT)).when(reports).createForSchedule(email,false);runDue();
         assertThat(service.get(email).lastRun().status()).isEqualTo("SKIPPED_PROFILE");
         assertThat(service.get(email).nextRunAt()).isAfter(now);
         jdbc.update("UPDATE briefing_schedule SET next_run_at=? WHERE user_id=?",Timestamp.from(now.minusSeconds(1)),id);

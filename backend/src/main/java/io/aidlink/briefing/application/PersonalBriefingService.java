@@ -35,11 +35,14 @@ public class PersonalBriefingService {
         this.generator = generator; this.jdbc = jdbc; this.mapper = mapper;
     }
 
-    public record Access(boolean enabled, String source) { }
+    public record Access(boolean enabled, String source, boolean subscribed, boolean trialUsed) { }
     public record Summary(UUID id, String status, Instant createdAt) { }
     public record Report(UUID id, String status, Instant createdAt, BriefingContent content, String failureMessage) { }
 
-    public Access access(String email) { return new Access(enabled(user(email).getId()), "TEST_GRANT"); }
+    public Access access(String email) {
+        long id=user(email).getId();boolean paid=enabled(id);
+        return new Access(true,paid?"TEST_GRANT":"FREE_TRIAL",paid,trialUsed(id));
+    }
 
     @Transactional
     public Access setAccess(long userId, boolean enabled, String admin) {
@@ -57,29 +60,40 @@ public class PersonalBriefingService {
                 AND EXISTS(SELECT 1 FROM briefing_schedule_run r WHERE r.delivery_id=d.id)
                 """,userId);
         }
-        return new Access(enabled, "TEST_GRANT");
+        return new Access(enabled, "TEST_GRANT", enabled, trialUsed(userId));
     }
 
     public List<Summary> list(String email) {
-        long userId = requireAccess(email);
-        return jdbc.query("SELECT id, status, created_at FROM personal_briefing WHERE user_id=? ORDER BY created_at DESC, id LIMIT 20",
-                (rs, n) -> new Summary(rs.getObject("id", UUID.class), rs.getString("status"), rs.getTimestamp("created_at").toInstant()), userId);
+        long userId = user(email).getId();
+        return jdbc.query("SELECT id, status, created_at FROM personal_briefing WHERE user_id=? AND (? OR trial) ORDER BY created_at DESC, id LIMIT 20",
+                (rs, n) -> new Summary(rs.getObject("id", UUID.class), rs.getString("status"), rs.getTimestamp("created_at").toInstant()), userId, enabled(userId));
     }
 
     @Transactional(readOnly = true, noRollbackFor = ResponseStatusException.class)
     public Report get(String email, UUID id) {
-        long userId = requireAccess(email);
-        return jdbc.query("SELECT * FROM personal_briefing WHERE id=? AND user_id=?", (rs, n) ->
-                new Report(id, rs.getString("status"), rs.getTimestamp("created_at").toInstant(),
-                        readContent(rs.getString("report_payload")), rs.getString("failure_message")), id, userId)
-                .stream().findFirst().orElseThrow(() -> error(HttpStatus.NOT_FOUND, "브리핑을 찾을 수 없습니다."));
+        long userId=user(email).getId();
+        var rows=jdbc.query("SELECT * FROM personal_briefing WHERE id=? AND user_id=?",(rs,n)->new Stored(
+            new Report(id,rs.getString("status"),rs.getTimestamp("created_at").toInstant(),readContent(rs.getString("report_payload")),rs.getString("failure_message")),rs.getBoolean("trial")),id,userId);
+        if(rows.isEmpty())throw error(HttpStatus.NOT_FOUND,"브리핑을 찾을 수 없습니다.");
+        var stored=rows.getFirst();
+        if(!enabled(userId)&&!stored.trial())throw error(HttpStatus.FORBIDDEN,"맞춤 브리핑 구독 권한이 필요합니다.");
+        return stored.report();
     }
+    private record Stored(Report report,boolean trial) { }
 
     @Transactional(noRollbackFor = ResponseStatusException.class)
-    public Report create(String email) {
+    public Report create(String email) { return generate(email,null); }
+
+    @Transactional(noRollbackFor = ResponseStatusException.class)
+    public Report createForSchedule(String email,boolean trial) { return generate(email,trial); }
+
+    private Report generate(String email,Boolean scheduledTrial) {
         var user = user(email);
         lockUser(user.getId()); // Serializes creation with grant/revocation and concurrent generation.
-        requireAccess(email);
+        boolean paid=enabled(user.getId());
+        boolean trial=scheduledTrial==null?!paid:scheduledTrial;
+        if(!trial&&!paid)throw error(HttpStatus.FORBIDDEN,"맞춤 브리핑 구독 권한이 필요합니다.");
+        if(trial&&trialUsed(user.getId()))throw error(HttpStatus.CONFLICT,"무료 체험을 이미 사용했습니다. 기존 보고서를 다시 확인해 주세요.");
         var profile = profileService.get(email);
         if (!profiles.existsById(user.getId()) || profile.equals(UserProfileService.emptyProfile()))
             throw error(HttpStatus.CONFLICT, "프로필을 저장한 뒤 브리핑을 생성해 주세요.");
@@ -91,27 +105,29 @@ public class PersonalBriefingService {
         catch (RuntimeException exception) {
             // Persist a failed attempt without exposing profile values or infrastructure details.
             log.warn("Briefing generation failed: report={} type={}", id, exception.getClass().getSimpleName());
-            failure = "브리핑 생성에 실패했습니다. 잠시 후 다시 생성해 주세요.";
+            failure = "브리핑을 만들지 못했습니다. 다음 받을 일정을 확인해 주세요.";
         }
         String status = failure == null ? "COMPLETED" : "FAILED";
         jdbc.update("""
-                INSERT INTO personal_briefing(id,user_id,status,created_at,profile_snapshot,report_payload,failure_message)
-                VALUES (?,?,?,?,CAST(? AS jsonb),CAST(? AS jsonb),?)
+                INSERT INTO personal_briefing(id,user_id,status,created_at,profile_snapshot,report_payload,failure_message,trial)
+                VALUES (?,?,?,?,CAST(? AS jsonb),CAST(? AS jsonb),?,?)
                 """, id, user.getId(), status, java.sql.Timestamp.from(now), json(profile),
-                content == null ? null : json(content), failure);
+                content == null ? null : json(content), failure, trial);
+        if(trial&&content!=null&&!content.items().isEmpty())
+            jdbc.update("INSERT INTO briefing_trial(user_id,consumed_at,report_id) VALUES(?,?,?)",user.getId(),java.sql.Timestamp.from(now),id);
         return new Report(id, status, now, content, failure);
     }
 
-    private long requireAccess(String email) {
-        long id = user(email).getId();
-        if (!enabled(id)) throw error(HttpStatus.FORBIDDEN, "맞춤 브리핑 구독 권한이 필요합니다.");
-        return id;
+    public boolean trialUsed(long id) {
+        return Boolean.TRUE.equals(jdbc.queryForObject("SELECT EXISTS(SELECT 1 FROM briefing_trial WHERE user_id=?)",Boolean.class,id));
     }
     private boolean enabled(long id) {
         return Boolean.TRUE.equals(jdbc.queryForObject("SELECT EXISTS(SELECT 1 FROM briefing_test_access WHERE user_id=? AND enabled)", Boolean.class, id));
     }
     private AppUserEntity user(String email) {
-        return users.findByEmailIgnoreCase(email).orElseThrow(() -> error(HttpStatus.UNAUTHORIZED, "로그인이 필요합니다."));
+        var user=users.findByEmailIgnoreCase(email).orElseThrow(() -> error(HttpStatus.UNAUTHORIZED,"로그인이 필요합니다."));
+        if(!user.isActive())throw error(HttpStatus.FORBIDDEN,"이 계정으로는 브리핑을 이용할 수 없습니다.");
+        return user;
     }
     private void lockUser(long id) {
         if (jdbc.queryForList("SELECT id FROM app_user WHERE id=? FOR UPDATE", Long.class, id).isEmpty())

@@ -65,7 +65,7 @@ public class BriefingDeliveryService {
     public List<Delivery> list(String email) {
         if(!briefings.access(email).enabled()) throw error(HttpStatus.FORBIDDEN,"맞춤 브리핑 구독 권한이 필요합니다.");
         long userId=users.findByEmailIgnoreCase(email).orElseThrow().getId();
-        return jdbc.query("SELECT * FROM personal_briefing_email_delivery WHERE user_id=? ORDER BY created_at DESC,id LIMIT 20",this::map,userId);
+        return jdbc.query("SELECT d.* FROM personal_briefing_email_delivery d JOIN personal_briefing b ON b.id=d.briefing_id WHERE d.user_id=? AND (? OR b.trial) ORDER BY d.created_at DESC,d.id LIMIT 20",this::map,userId,briefings.access(email).subscribed());
     }
 
     @Transactional

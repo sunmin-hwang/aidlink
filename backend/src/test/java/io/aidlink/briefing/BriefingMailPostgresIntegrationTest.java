@@ -93,7 +93,7 @@ class BriefingMailPostgresIntegrationTest {
                 .content("{\"requestId\":\""+UUID.randomUUID()+"\",\"consent\":true}"))
                 .andExpect(status().isForbidden());
         briefings.setAccess(ownerId,false,"test-admin");
-        mvc.perform(get("/api/v1/me/briefing-email").with(io.aidlink.security.PostgresTestUsers.user(jdbc,OWNER,"USER"))).andExpect(status().isForbidden());
+        mvc.perform(get("/api/v1/me/briefing-email").with(io.aidlink.security.PostgresTestUsers.user(jdbc,OWNER,"USER"))).andExpect(status().isOk());
     }
 
     @Test void immediateSendUsesIdempotencyAndConcurrentWorkersOnlyClaimOnce() throws Exception {
