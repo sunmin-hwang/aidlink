@@ -8,16 +8,14 @@ type Delivery = { id: string; briefingId: string; status: string; scheduledAt: s
 const labels: Record<string, string> = { SCHEDULED: "예약됨", SENDING: "발송 중", SENT: "메일 서버 접수", FAILED: "준비 실패", UNKNOWN: "발송 결과 확인 필요", CANCELLED: "취소됨" };
 const dateLabel = (value: string) => new Date(value).toLocaleString("ko-KR", { timeZone: "Asia/Seoul" });
 
-export function BriefingEmailControls({ reportId }: { reportId: string | null }) {
+export function BriefingEmailControls() {
   const [email, setEmail] = useState<EmailStatus | null>(null);
   const [deliveries, setDeliveries] = useState<Delivery[]>([]);
   const [token, setToken] = useState("");
-  const [consent, setConsent] = useState(false);
-  const [scheduledAt, setScheduledAt] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const request = useRef<{ signature: string; id: string } | null>(null);
+  const pending = useRef(false);
 
   const load = useCallback(async (signal?: AbortSignal) => {
     const [status, history] = await Promise.all([
@@ -40,25 +38,14 @@ export function BriefingEmailControls({ reportId }: { reportId: string | null })
   }, [waiting, load]);
 
   async function action(work: () => Promise<void>) {
-    setBusy(true); setError(null); setNotice(null);
+    if (pending.current) return;
+    pending.current = true; setBusy(true); setError(null); setNotice(null);
     try { await work(); await load(); }
     catch (caught) { setError(caught instanceof Error ? caught.message : "이메일 요청을 처리하지 못했습니다."); }
-    finally { setBusy(false); }
-  }
-  async function schedule(immediate: boolean) {
-    if (!reportId) return;
-    const signature = `${reportId}|${immediate ? "now" : scheduledAt}`;
-    if (request.current?.signature !== signature) request.current = { signature, id: crypto.randomUUID() };
-    const date = immediate ? null : new Date(`${scheduledAt}+09:00`).toISOString();
-    await apiFetch(`/api/v1/me/briefings/${reportId}/deliveries`, { method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ requestId: request.current.id, scheduledAt: date, consent }) });
-    request.current = null;
-    setConsent(false);
-    setNotice(immediate ? "즉시 발송을 요청했습니다. 이력에서 결과를 확인해 주세요." : "예약했습니다. 지정한 한국시간 이후 발송합니다.");
+    finally { pending.current = false; setBusy(false); }
   }
   return <section className="briefing-email" aria-label="브리핑 이메일 발송">
-    <h2>브리핑 이메일</h2>
-    <p>선택한 보고서가 발송됩니다. 이후 수정한 프로필은 반영되지 않습니다.</p>
+    <h2>이메일 · 발송 이력</h2>
     {error && <p className="error-banner" role="alert">{error}</p>}
     {notice && <p role="status">{notice}</p>}
     {email && <p>수신 주소: {email.email} · {email.verified ? "확인 완료" : "주소 확인 필요"}</p>}
@@ -73,16 +60,6 @@ export function BriefingEmailControls({ reportId }: { reportId: string | null })
         await apiFetch("/api/v1/me/briefing-email/confirmation", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token }) });
         setToken(""); setNotice("수신 이메일을 확인했습니다.");
       })}>코드 확인</button>
-    </div>}
-    {email?.available && email.verified && <div className="briefing-email-schedule">
-      {!reportId && <p>발송할 완료된 브리핑을 먼저 선택해 주세요.</p>}
-      <label><input type="checkbox" checked={consent} onChange={event => setConsent(event.target.checked)} /> 선택한 브리핑 PDF의 1회 이메일 수신에 동의합니다.</label>
-      <label>예약 시각 (한국시간)<input type="datetime-local" value={scheduledAt} onChange={event => setScheduledAt(event.target.value)} /></label>
-      <p>31일 이내에 예약할 수 있으며, 발송 전에는 이력에서 취소할 수 있습니다.</p>
-      <div className="briefing-links">
-        <button type="button" disabled={busy || !reportId || !consent} onClick={() => action(() => schedule(true))}>지금 보내기</button>
-        <button type="button" disabled={busy || !reportId || !consent || !scheduledAt} onClick={() => action(() => schedule(false))}>예약하기</button>
-      </div>
     </div>}
     <h3>최근 발송 이력</h3>
     <button type="button" disabled={busy} onClick={() => action(async () => {})}>이력 새로고침</button>
