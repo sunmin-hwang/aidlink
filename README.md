@@ -1,14 +1,16 @@
 # AIDLINK AWS 배포 안내서
 
-AIDLINK는 공공지원 정책을 검색하고 사용자 프로필과 정책 조건을 비교하는 서비스입니다. 이 문서는 **본인의 AWS·GitHub 계정으로 서비스를 새로 배포하는 과정**을 설명합니다. 명령어의 `YOUR_...`는 실제 값으로 바꿉니다.
+AIDLINK는 공공지원 정책을 검색하고 사용자 프로필과 정책 조건을 비교하는 서비스입니다. 이 문서는 **AWS EC2에 Docker 컨테이너를 배포하고 RDS PostgreSQL을 연결하는 과정**을 설명합니다. 명령어의 `YOUR_...`는 실제 값으로 바꿉니다.
 
-현재 운영 주소는 **https://aidlink.duckdns.org** 입니다. 아래 절차로 별도 서비스를 만들 때는 본인 도메인과 새 DB를 사용합니다. 기존 운영 계정의 Terraform 상태·환경 변수·DB를 재사용하지 않습니다.
+현재 운영 주소는 **https://aidlink.duckdns.org** 입니다. 아래 절차로 별도 서비스를 만들 때는 본인 도메인과 새 DB를 사용합니다. 기존 운영 인프라의 Terraform 상태와 DB 접속 정보를 새 배포에 복사하지 않습니다.
 
-작성 기준: 2026-12-03. 실제 배포 파일은 `infra/aws/terraform/`, `docker-compose.aws-lean.yml`, `.github/workflows/deploy-aws.yml`입니다. 현재 구성은 AWS 크레딧을 사용할 수 있지만 **항상 무료인 구성은 아닙니다.**
+작성 기준: 2026-12-04. 실제 배포 파일은 `infra/aws/terraform/`, `docker-compose.aws-lean.yml`, `.github/workflows/deploy-aws.yml`입니다. 현재 구성은 AWS 크레딧을 사용할 수 있지만 **항상 무료인 구성은 아닙니다.**
+
+배포 순서: **EC2·RDS 준비 → `.env.aws` 작성 → 도메인 연결 → GitHub 배포 runner 등록 → ARM64 이미지 빌드·컨테이너 실행 → HTTPS 기능 확인**.
 
 ## 배포 설정 파일
 
-별도 AWS 계정에 새로 배포하는 경우를 기준으로 합니다. 직접 작성하는 **서버 환경변수는 `.env.aws` 하나**이며 앱·메일·모니터링 설정을 함께 관리합니다. [통합 예시](.env.aws.example)를 복사해 사용합니다. 로컬 개발용 `.env`나 `frontend/.env`를 추가로 준비할 필요는 없습니다.
+직접 작성하는 **서버 환경변수는 `.env.aws` 하나**이며 앱·메일·모니터링 설정을 함께 관리합니다. [통합 예시](.env.aws.example)를 복사해 사용합니다. 로컬 개발용 `.env`나 `frontend/.env`를 추가로 준비할 필요는 없습니다.
 
 | 준비할 파일/설정 | 위치와 작성 주체 |
 | --- | --- |
@@ -37,6 +39,26 @@ AIDLINK는 공공지원 정책을 검색하고 사용자 프로필과 정책 조
 기본값은 외부 메일·수집·링크 점검·모니터링·초기 계정 생성을 끈 상태입니다. 외부 API/SMTP 없이도 샘플 정책과 새로 만든 계정으로 기본 웹 흐름을 확인할 수 있습니다. 새 DB는 운영 DB의 전체 정책·사용자·구독 권한을 포함하지 않으며, 초기 관리자 생성만으로 브리핑 구독 권한까지 부여되는 것은 아닙니다. OpenAI 자동 처리·Redis·OTLP는 AWS lean 실행에서 비활성화되어 있습니다.
 
 정책 수집 키는 공공데이터포털, 메일 키는 Resend 등의 SMTP 제공자에서 준비합니다. 수신자 제한·발신 주소 설정은 아래 메일 절차를 따릅니다. 비밀번호/API 키에 `$`·`#`가 있으면 dotenv의 작은따옴표로 감쌉니다. 예: `AIDLINK_DB_PASSWORD='your-value'`. 환경 파일은 Bash로 `source`하지 않고 Docker Compose의 `--env-file`로 읽습니다.
+
+### 외부 연동 자격 증명과 전달 형식
+
+외부 연동을 재현할 때는 아래 설정을 비공개 경로로 전달합니다. 실제 키·비밀번호는 README·저장소·이미지 빌드 인수에 넣지 않습니다.
+
+| 연동 | 비밀값 | 함께 지정할 설정 |
+| --- | --- | --- |
+| 정부24 정책 수집 | `AIDLINK_GOV24_SERVICE_KEY` | `AIDLINK_GOV24_SCHEDULING_ENABLED=true` |
+| 계정·브리핑 메일 | `AIDLINK_SMTP_PASSWORD` — Resend SMTP에서는 발송용 API 키 | `AIDLINK_SMTP_HOST/PORT/USERNAME/AUTH/STARTTLS`, 인증된 발신 주소, 발송 활성화·수신 허용 설정 |
+| OpenAI | 현재 AWS 구성에서는 필요 없음 | Compose에서 OpenAI와 AI 자동 처리를 비활성화하므로 키를 전달해도 활성화되지 않음 |
+
+여러 환경변수를 한 줄로 전달할 때는 `KEY=value // KEY=value` 형식을 사용합니다. 다음은 정부24 수집과 지정한 수신자에 대한 계정·브리핑 메일을 켜는 항목입니다. `YOUR_...`는 사용할 실제 값으로 바꿉니다.
+
+```text
+AIDLINK_GOV24_SERVICE_KEY=YOUR_GOV24_KEY // AIDLINK_GOV24_SCHEDULING_ENABLED=true // AIDLINK_SMTP_HOST=smtp.resend.com // AIDLINK_SMTP_PORT=587 // AIDLINK_SMTP_USERNAME=resend // AIDLINK_SMTP_PASSWORD=YOUR_SMTP_API_KEY // AIDLINK_SMTP_AUTH=true // AIDLINK_SMTP_STARTTLS=true // AIDLINK_ACCOUNT_MAIL_ENABLED=true // AIDLINK_ACCOUNT_MAIL_FROM=YOUR_VERIFIED_SENDER_EMAIL // AIDLINK_ACCOUNT_MAIL_ALLOWED_RECIPIENTS=YOUR_TEST_RECIPIENT_EMAIL // AIDLINK_REGISTRATION_ENABLED=true // AIDLINK_BRIEFING_MAIL_ENABLED=true // AIDLINK_BRIEFING_MAIL_FROM=YOUR_VERIFIED_SENDER_EMAIL // AIDLINK_BRIEFING_MAIL_ALLOWED_RECIPIENTS=YOUR_TEST_RECIPIENT_EMAIL // AIDLINK_BRIEFING_SCHEDULING_ENABLED=true // AIDLINK_BRIEFING_MAIL_SCHEDULING_ENABLED=true // AIDLINK_MAIL_ALLOW_ANY_RECIPIENT=false
+```
+
+`//`는 전달할 때만 쓰는 항목 구분자입니다. 서버의 `.env.aws`에는 [Compose 환경 파일 형식](https://docs.docker.com/compose/how-tos/environment-variables/variable-interpolation/#env-file-syntax)에 따라 각 `KEY=value`를 **한 줄씩** 작성합니다. 값에 포함된 `https://` 같은 URL은 그대로 유지합니다. 발신 주소는 해당 SMTP 키로 발송이 허용된 인증 주소를 사용하고, 수신 허용 목록에는 실제 시험할 주소를 넣습니다. 정부24 수집이나 메일이 필요 없다면 해당 연동의 키를 비우고 활성화 값을 `false`로 유지합니다. 상세 항목과 기본값은 [.env.aws.example](.env.aws.example)에 있습니다.
+
+`AIDLINK_DOMAIN`과 `AIDLINK_DB_URL/USERNAME/PASSWORD`는 **새 도메인·RDS에 맞게 작성**합니다. 초기 관리자 계정·Grafana 암호도 해당 배포에서 정합니다. 기존 운영 DB의 접속 정보, AWS 인증키, SSH 개인키, GitHub 토큰을 외부 연동 키와 함께 복사하지 않습니다. 확인용으로 발급한 API/SMTP 키는 사용이 끝나면 회수하거나 교체합니다.
 
 ## 1. 배포 구조
 
@@ -89,7 +111,7 @@ RDS는 `publicly_accessible=false`이며 전용 private subnet을 새로 만드�
 
 EC2 실행, EBS, RDS 실행·저장소, 공인 IPv4, S3 등에 비용이 발생할 수 있습니다. 크레딧 잔액·만료일과 서비스별 무료 혜택은 **본인 계정의 Billing에서 확인**합니다. EC2를 정지해도 EBS·Elastic IP·RDS 등 남은 리소스의 비용이 모두 중단되는 것은 아닙니다.
 
-## 3. GitHub 저장소와 AWS 인증 준비
+## 3. GitHub 저장소와 SSH 키 준비
 
 1. [sunmin-hwang/aidlink](https://github.com/sunmin-hwang/aidlink)를 본인 계정으로 Fork합니다.
 2. Fork 저장소의 Actions 사용을 활성화합니다.
@@ -100,19 +122,13 @@ git clone https://github.com/YOUR_GITHUB_ID/aidlink.git
 cd aidlink
 ```
 
-AWS CLI는 본인의 SSO·로그인 방식에 맞게 인증합니다. 예를 들어 `aws login`을 사용하는 계정은 다음과 같이 실행합니다.
+Terraform이 사용할 AWS CLI 프로필 또는 환경변수 인증을 설정하고, 실행 대상 계정과 리전을 확인합니다.
 
 ```bash
-export AWS_REGION=ap-northeast-2
-aws login --profile aidlink
-aws sts get-caller-identity --profile aidlink
-# 현재 터미널에 임시 자격 증명을 전달합니다. 출력값을 문서·로그에 복사하지 않습니다.
-eval "$(aws configure export-credentials --profile aidlink --format env)"
+aws sts get-caller-identity
 ```
 
-Terraform은 위에서 내보낸 임시 자격 증명을 사용합니다. `aws login` 세션을 직접 읽지 못하는 SDK에서도 이 방법을 사용할 수 있습니다. 인증이 만료되면 로그인·내보내기를 다시 실행합니다. 작업 후에는 `unset AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_SESSION_TOKEN`으로 현재 터미널에서 제거합니다.
-
-이후 나오는 계정 ID를 기록합니다. Terraform의 `aws_account_id`에 같은 ID를 지정해야 합니다. 저장소 기본값은 기존 운영 계정이므로 **반드시 본인 계정 ID로 덮어씁니다.**
+Terraform의 `aws_account_id`에는 위 명령의 계정 ID를 지정합니다. 이름 있는 프로필을 사용한다면 위 명령에 `--profile YOUR_PROFILE`을 붙이고 `production.tfvars`의 `aws_profile`에도 같은 프로필 이름을 지정합니다. 환경변수 인증을 사용하면 `aws_profile=null`을 유지합니다. AWS 자격 증명은 앱의 `.env.aws`에 넣지 않습니다.
 
 SSH 키가 없다면 생성합니다. 개인키를 Git에 넣지 않습니다.
 
