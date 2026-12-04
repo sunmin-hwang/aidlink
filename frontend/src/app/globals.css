@@ -2509,6 +2509,7 @@ select:focus {
   border-bottom: 1px solid #90a9b5;
   color: var(--green);
   background: transparent;
+  text-decoration: none;
   cursor: pointer;
   font-size: 0.72rem;
   font-weight: 850;
