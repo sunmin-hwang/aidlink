@@ -11,6 +11,7 @@ import time
 from collections import defaultdict, deque
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime, timezone
+from html import unescape
 from pathlib import Path
 from urllib.parse import urljoin, urlsplit
 from urllib.robotparser import RobotFileParser
@@ -154,11 +155,27 @@ def read_inventory(path):
         return list(csv.DictReader(source))
 
 
-def plan(rows, priorities):
+def recover_format(raw_url):
+    if "&amp;" in raw_url:
+        return unescape(raw_url).rstrip("&")
+    if raw_url.lower().startswith("www."):
+        candidate = "https://" + raw_url
+        parts = urlsplit(candidate)
+        if not any(char.isspace() for char in raw_url) and (parts.path.rstrip("/") or parts.query):
+            return candidate
+    return None
+
+
+def plan(rows, priorities, repair_format=False):
     groups = defaultdict(list)
     for row in rows:
-        if row["recovery_queue"] == "check_candidate":
-            groups[row["raw_application_url"]].append(row)
+        raw_url = row["raw_application_url"]
+        if repair_format:
+            candidate = recover_format(raw_url)
+        else:
+            candidate = raw_url if row["recovery_queue"] == "check_candidate" else None
+        if candidate:
+            groups[candidate].append(row)
     priority_rank = {policy_id: rank for rank, policy_id in enumerate(priorities)}
     ranked_urls = sorted(
         groups, key=lambda url: (
@@ -184,6 +201,8 @@ def main():
     parser.add_argument("output", type=Path)
     parser.add_argument("--priority-smoke", type=Path)
     parser.add_argument("--limit", type=int, default=40)
+    parser.add_argument("--repair-format", action="store_true",
+                        help="check HTML-escaped queries and scheme-less individual paths")
     args = parser.parse_args()
     if args.limit < 1:
         parser.error("--limit must be positive")
@@ -207,7 +226,7 @@ def main():
     output.mkdir(parents=True, exist_ok=True)
     observations = output / "observations"
     observations.mkdir(exist_ok=True)
-    ordered, groups = plan(rows, priorities)
+    ordered, groups = plan(rows, priorities, repair_format=args.repair_format)
     keys = {url: hashlib.sha256(url.encode()).hexdigest() for url in ordered}
     pending = [url for url in ordered if not (observations / f"{keys[url]}.json").exists()]
     batch = pending[:args.limit]
@@ -223,7 +242,7 @@ def main():
             item = future.result()
             item["policies"] = [{
                 name: row[name] for name in
-                ("external_id", "id", "name", "provider", "raw_id", "verified_source_url")
+                ("external_id", "id", "name", "provider", "raw_id", "verified_source_url", "raw_application_url")
             } for row in groups[url]]
             write_json(observations / f"{keys[url]}.json", item)
     completed = {path.stem: json.loads(path.read_text(encoding="utf-8"))
