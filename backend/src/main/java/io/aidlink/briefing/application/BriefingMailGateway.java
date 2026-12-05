@@ -48,10 +48,10 @@ public class BriefingMailGateway {
             throw new ResponseStatusException(HttpStatus.BAD_GATEWAY,"이메일 확인 메일을 보내지 못했습니다. 잠시 후 다시 요청해 주세요.");
         }
     }
-    public void report(String recipient,PersonalBriefingService.Report report,byte[] pdf,UUID deliveryId) {
+    public String report(String recipient,PersonalBriefingService.Report report,byte[] pdf,UUID deliveryId) {
         requireReady(recipient);
+        jakarta.mail.internet.MimeMessage message=sender.createMimeMessage();
         try {
-            var message=sender.createMimeMessage();
             var helper=new MimeMessageHelper(message,true,StandardCharsets.UTF_8.name());
             helper.setFrom(from); helper.setTo(recipient);
             helper.setSubject("[AIDLINK] "+report.content().evaluationDate()+" 맞춤 정책 브리핑");
@@ -63,7 +63,9 @@ public class BriefingMailGateway {
             helper.addAttachment("aidlink-briefing-"+report.id()+".pdf",new ByteArrayResource(pdf),"application/pdf");
             message.setHeader("Message-ID","<"+deliveryId+"@aidlink.local>");
             message.setHeader("Resend-Idempotency-Key","briefing-delivery/"+deliveryId);
-            sender.send(message);
-        } catch(jakarta.mail.MessagingException exception) { throw new IllegalStateException("브리핑 메일을 준비하지 못했습니다.",exception); }
+        } catch(jakarta.mail.MessagingException exception) { throw new org.springframework.mail.MailPreparationException("브리핑 메일을 준비하지 못했습니다.",exception); }
+        sender.send(message);
+        try { return message.getMessageID(); }
+        catch(jakarta.mail.MessagingException exception) { throw new IllegalStateException("메일 접수 결과를 읽지 못했습니다.",exception); }
     }
 }

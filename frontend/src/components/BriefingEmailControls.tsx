@@ -1,11 +1,13 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import Link from "next/link";
+import { briefingHref } from "../lib/briefing-display";
 import { apiFetch } from "../lib/api";
 
 type EmailStatus = { email: string; verified: boolean; available: boolean };
 type Delivery = { id: string; briefingId: string; status: string; scheduledAt: string; sentAt: string | null; failureMessage: string | null };
-const labels: Record<string, string> = { SCHEDULED: "예약됨", SENDING: "발송 중", SENT: "메일 서버 접수", FAILED: "준비 실패", UNKNOWN: "발송 결과 확인 필요", CANCELLED: "취소됨" };
+const labels: Record<string, string> = { SCHEDULED: "예약됨", SENDING: "발송 중", SENT: "메일 서버 접수", FAILED: "발송 실패", UNKNOWN: "발송 결과 확인 필요", CANCELLED: "취소됨" };
 const dateLabel = (value: string) => new Date(value).toLocaleString("ko-KR", { timeZone: "Asia/Seoul" });
 
 export function BriefingEmailControls() {
@@ -68,10 +70,12 @@ export function BriefingEmailControls() {
       <strong>{labels[row.status] ?? "발송 상태 확인 필요"}</strong> · {dateLabel(row.scheduledAt)}
       {row.sentAt && <p>서버 접수: {dateLabel(row.sentAt)}</p>}
       {row.failureMessage && <p>{row.failureMessage}</p>}
+      <p><Link href={briefingHref(row.briefingId)}>해당 보고서 열기</Link></p>
       {row.status === "SCHEDULED" && <button type="button" disabled={busy} onClick={() => action(async () => {
         await apiFetch(`/api/v1/me/briefing-deliveries/${row.id}`, { method: "DELETE" }); setNotice("예약을 취소했습니다.");
       })}>예약 취소</button>}
     </li>)}</ul>
-    {deliveries.some(row => row.status === "UNKNOWN") && <p className="muted">결과가 확인되지 않은 메일은 수신함을 먼저 확인해 주세요.</p>}
+    {deliveries.some(row => row.status === "SENT") && <p className="muted">메일 서버 접수 이후 실제 수신함 도착 여부는 확인되지 않았습니다.</p>}
+    {deliveries.some(row => row.status === "UNKNOWN") && <p className="muted">결과가 확인되지 않은 메일은 자동 재발송하지 않습니다. 수신함을 먼저 확인해 주세요.</p>}
   </section>;
 }

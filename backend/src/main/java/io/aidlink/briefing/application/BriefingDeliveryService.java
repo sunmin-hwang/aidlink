@@ -5,6 +5,8 @@ import org.springframework.context.annotation.Profile;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mail.MailException;
+import org.springframework.mail.MailAuthenticationException;
+import org.springframework.mail.MailPreparationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Transactional;
@@ -30,7 +32,11 @@ public class BriefingDeliveryService {
         this.transactions=new TransactionTemplate(manager);
     }
     public record Delivery(UUID id,UUID briefingId,String status,Instant scheduledAt,Instant sentAt,
-                           int attemptCount,String failureMessage) { }
+                           int attemptCount,String failureMessage,String smtpMessageId) {
+        public Delivery(UUID id,UUID briefingId,String status,Instant scheduledAt,Instant sentAt,int attemptCount,String failureMessage) {
+            this(id,briefingId,status,scheduledAt,sentAt,attemptCount,failureMessage,null);
+        }
+    }
     private record Claimed(UUID id,String email,PersonalBriefingService.Report report) { }
 
     @Transactional
@@ -58,7 +64,7 @@ public class BriefingDeliveryService {
                 INSERT INTO personal_briefing_email_delivery(id,user_id,briefing_id,request_id,recipient_email,
                 consented_at,scheduled_at,status,created_at) VALUES (?,?,?,?,?,?,?,'SCHEDULED',?)
                 """,id,user.getId(),reportId,requestId,user.getEmail(),Timestamp.from(now),Timestamp.from(scheduled),Timestamp.from(now));
-        return new Delivery(id,reportId,"SCHEDULED",scheduled,null,0,null);
+        return new Delivery(id,reportId,"SCHEDULED",scheduled,null,0,null,null);
     }
 
     @Transactional(readOnly=true)
@@ -77,30 +83,49 @@ public class BriefingDeliveryService {
 
     public void dispatchDue() {
         // Never automatically resend a job whose SMTP outcome is uncertain, including a crash after acceptance.
-        jdbc.update("""
-                UPDATE personal_briefing_email_delivery SET status='UNKNOWN',failure_message='발송 결과를 확인하지 못했습니다. 수신함을 확인해 주세요.'
-                WHERE status='SENDING' AND started_at < CURRENT_TIMESTAMP - INTERVAL '10 minutes'
-                """);
+        var stale=jdbc.queryForList("SELECT id FROM personal_briefing_email_delivery WHERE status='SENDING' AND started_at < CURRENT_TIMESTAMP - INTERVAL '10 minutes'",UUID.class);
+        stale.forEach(this::recoverStale);
         var ids=jdbc.queryForList("SELECT id FROM personal_briefing_email_delivery WHERE status='SCHEDULED' AND scheduled_at<=CURRENT_TIMESTAMP ORDER BY scheduled_at LIMIT 5",UUID.class);
         for(UUID id:ids) dispatch(id);
+    }
+
+    private void recoverStale(UUID id) {
+        jdbc.update("""
+                UPDATE personal_briefing_email_delivery SET status='UNKNOWN',failure_message='발송 결과를 확인하지 못했습니다. 수신함을 확인해 주세요.'
+                WHERE id=? AND status='SENDING' AND started_at < CURRENT_TIMESTAMP - INTERVAL '10 minutes'
+                """,id);
     }
 
     private void dispatch(UUID id) {
         Claimed claimed=transactions.execute(status -> claim(id));
         if(claimed==null) return;
-        String state="SENT",failure=null;
+        String state="SENT",failure=null,messageId=null;
+        byte[] bytes;
         try {
-            var bytes=pdf.render(claimed.report());
-            mail.report(claimed.email(),claimed.report(),bytes,id);
+            bytes=pdf.render(claimed.report());
+        } catch(RuntimeException exception) {
+            finish(id,"FAILED","PDF를 준비하지 못했습니다. 이번 메일은 발송하지 않았습니다.",null);
+            return;
+        }
+        try {
+            messageId=mail.report(claimed.email(),claimed.report(),bytes,id);
+        } catch(MailAuthenticationException | MailPreparationException exception) {
+            state="FAILED";
+            failure="메일 인증 또는 준비에 실패했습니다. 이번 메일은 서버에 접수되지 않았습니다.";
         } catch(MailException exception) {
             state="UNKNOWN";
             failure="SMTP 전송 결과를 확정할 수 없습니다. 수신함을 먼저 확인해 주세요. 자동 재발송하지 않습니다.";
         } catch(RuntimeException exception) {
-            state="FAILED";
-            failure="PDF 또는 메일을 준비하지 못했습니다. 설정을 확인한 뒤 새 발송을 요청해 주세요.";
+            // Once transport starts, even a runtime failure may follow server acceptance.
+            state="UNKNOWN";
+            failure="메일 처리 결과를 확인하지 못했습니다. 수신함을 먼저 확인해 주세요. 자동 재발송하지 않습니다.";
         }
-        jdbc.update("UPDATE personal_briefing_email_delivery SET status=?,sent_at=?,failure_message=? WHERE id=? AND status='SENDING'",
-                state,"SENT".equals(state)?Timestamp.from(Instant.now()):null,failure,id);
+        finish(id,state,failure,messageId);
+    }
+
+    private void finish(UUID id,String state,String failure,String messageId) {
+        jdbc.update("UPDATE personal_briefing_email_delivery SET status=?,sent_at=?,failure_message=?,smtp_message_id=? WHERE id=? AND status='SENDING'",
+                state,"SENT".equals(state)?Timestamp.from(Instant.now()):null,failure,messageId,id);
     }
 
     private Claimed claim(UUID id) {
@@ -125,7 +150,7 @@ public class BriefingDeliveryService {
     private Delivery map(java.sql.ResultSet rs,int index) throws java.sql.SQLException {
         var sent=rs.getTimestamp("sent_at");
         return new Delivery(rs.getObject("id",UUID.class),rs.getObject("briefing_id",UUID.class),rs.getString("status"),
-                rs.getTimestamp("scheduled_at").toInstant(),sent==null?null:sent.toInstant(),rs.getInt("attempt_count"),rs.getString("failure_message"));
+                rs.getTimestamp("scheduled_at").toInstant(),sent==null?null:sent.toInstant(),rs.getInt("attempt_count"),rs.getString("failure_message"),rs.getString("smtp_message_id"));
     }
     private ResponseStatusException error(HttpStatus status,String message) { return new ResponseStatusException(status,message); }
 }
