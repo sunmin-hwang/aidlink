@@ -77,10 +77,12 @@ public class PolicyLinkInspector {
     }
 
     static LinkCheckResult classify(String url, int code, Document document, String name) {
-        document.select("script, style, noscript, nav, header, footer").remove();
-        String text = document.text();
+        String text = content(document).text();
         String compact = normalize(text);
-        if (containsAny(compact, "서비스점검", "시스템점검", "점검중", "일시중단", "서비스이용불가")) {
+        boolean policyBody = containsAny(compact, "지원대상", "신청방법", "신청절차", "지원내용", "신청대상")
+                || (compact.contains("대상자") && containsAny(compact,"접수","절차"));
+        if (containsAny(compact, "서비스점검", "시스템점검", "일시중단", "서비스이용불가")
+                || (!policyBody && compact.contains("점검중"))) {
             return new LinkCheckResult(MAINTENANCE, url, code, "점검 또는 일시 이용 불가 안내를 확인했습니다.");
         }
         if (code >= 400 || containsAny(compact, "페이지를찾을수없", "존재하지않는페이지", "요청하신페이지가없", "오류가발생", "접근이차단", "accessdenied")) {
@@ -90,12 +92,20 @@ public class PolicyLinkInspector {
                 .filter(token -> token.length() >= 2).map(PolicyLinkInspector::normalize).collect(Collectors.toSet());
         long matches = tokens.stream().filter(compact::contains).count();
         boolean titleMatches = !normalize(name).isBlank() && compact.contains(normalize(name));
-        boolean policyBody = containsAny(compact, "지원대상", "신청방법", "신청절차", "지원내용", "신청대상");
         if (code >= 200 && code < 300 && policyBody
                 && (titleMatches || (tokens.size() >= 2 && matches >= Math.max(2, Math.ceil(tokens.size() * 0.7))))) {
             return new LinkCheckResult(CONTENT_MATCH, url, code, "정책명과 신청·지원 안내를 찾았습니다. 게시 전 제공기관과 세부 내용을 직접 검수해 주세요.");
         }
         return new LinkCheckResult(OTHER_PAGE, url, code, "정책 본문 일치를 확인하지 못했습니다. 목록·다른 페이지·스크립트 화면은 수동 검수가 필요합니다.");
+    }
+
+    static org.jsoup.nodes.Element content(Document document) {
+        document.select("script,style,noscript,nav,header,footer,[hidden],[aria-hidden=true]").remove();
+        document.select("[style]").stream().filter(e->e.attr("style").replaceAll("\\s","").toLowerCase(Locale.ROOT).contains("display:none")).toList().forEach(org.jsoup.nodes.Element::remove);
+        for(String selector:new String[]{"main","[role=main]","#contents","#content","#sub_contents","#subContents","article"}) {
+            var body=document.selectFirst(selector);if(body!=null&&!body.text().isBlank())return body;
+        }
+        return document.body();
     }
 
     private static String normalize(String text) {

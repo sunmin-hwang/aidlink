@@ -65,6 +65,18 @@ class PolicyLinkInspectorTest {
         assertThat(classify(200, "<p>서비스 점검 중입니다</p>" )).isEqualTo(MAINTENANCE);
         assertThat(classify(503, "<p>시스템 점검</p>" )).isEqualTo(MAINTENANCE);
     }
+    @Test void weatherAndHiddenSiteWidgetsDoNotReplaceTheActualPolicyBody() {
+        assertThat(classify(200,"<aside>미세먼지 점검중</aside><div id='contents'><h1>청년 월세 지원</h1><p>지원대상 청년 신청방법 방문</p></div><div hidden>서비스 점검</div>"))
+            .isEqualTo(CONTENT_MATCH);
+        assertThat(classify(200,"<main><h1>시스템 점검</h1><p>서비스 이용 불가</p></main>"))
+            .isEqualTo(MAINTENANCE);
+    }
+    @Test void targetAndReceptionProcedureHeadingsAreSupportedTogether() {
+        assertThat(PolicyLinkInspector.classify("https://agency.or.kr/detail",200,Jsoup.parse("<h1>치매조기 검진사업</h1><h2>대상자</h2><p>보건소 접수 및 검진 절차</p>"),"치매조기검진사업").status())
+            .isEqualTo(CONTENT_MATCH);
+        assertThat(PolicyLinkInspector.classify("https://agency.or.kr/detail",200,Jsoup.parse("<h1>치매조기 검진사업</h1><h2>대상자</h2>"),"치매조기검진사업").status())
+            .isEqualTo(OTHER_PAGE);
+    }
 
     @Test
     void requiresNameAndApplicationOrSupportContentOutsideNavigationAndScripts() {
