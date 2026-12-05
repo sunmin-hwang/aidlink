@@ -77,10 +77,19 @@ public class PolicyLinkInspector {
     }
 
     static LinkCheckResult classify(String url, int code, Document document, String name) {
-        String text = content(document).text();
+        var body = content(document);
+        String text = body.text();
         String compact = normalize(text);
+        String normalizedName = normalize(name);
+        String nameInParentheses = name.replaceFirst("^.*\\(([^()]+)\\)\\s*$", "$1");
+        String headings = normalize(body.select("h1,h2,h3,h4,caption").text());
+        boolean namedInHeading = (!normalizedName.isBlank() && headings.contains(normalizedName))
+                || (!name.equals(nameInParentheses) && !normalize(nameInParentheses).isBlank()
+                && headings.contains(normalize(nameInParentheses)));
         boolean policyBody = containsAny(compact, "지원대상", "신청방법", "신청절차", "지원내용", "신청대상")
-                || (compact.contains("대상자") && containsAny(compact,"접수","절차"));
+                || (compact.contains("대상자") && containsAny(compact,"접수","절차"))
+                || (compact.contains("보증대상자") && compact.contains("보증신청시기"))
+                || (namedInHeading && compact.contains("구매한도") && compact.contains("판매장소"));
         if (containsAny(compact, "서비스점검", "시스템점검", "일시중단", "서비스이용불가")
                 || (!policyBody && compact.contains("점검중"))) {
             return new LinkCheckResult(MAINTENANCE, url, code, "점검 또는 일시 이용 불가 안내를 확인했습니다.");
@@ -91,9 +100,9 @@ public class PolicyLinkInspector {
         Set<String> tokens = Arrays.stream(name.split("[^\\p{L}\\p{N}]+"))
                 .filter(token -> token.length() >= 2).map(PolicyLinkInspector::normalize).collect(Collectors.toSet());
         long matches = tokens.stream().filter(compact::contains).count();
-        boolean titleMatches = !normalize(name).isBlank() && compact.contains(normalize(name));
+        boolean titleMatches = !normalizedName.isBlank() && compact.contains(normalizedName);
         if (code >= 200 && code < 300 && policyBody
-                && (titleMatches || (tokens.size() >= 2 && matches >= Math.max(2, Math.ceil(tokens.size() * 0.7))))) {
+                && (titleMatches || namedInHeading || (tokens.size() >= 2 && matches >= Math.max(2, Math.ceil(tokens.size() * 0.7))))) {
             return new LinkCheckResult(CONTENT_MATCH, url, code, "정책명과 신청·지원 안내를 찾았습니다. 게시 전 제공기관과 세부 내용을 직접 검수해 주세요.");
         }
         return new LinkCheckResult(OTHER_PAGE, url, code, "정책 본문 일치를 확인하지 못했습니다. 목록·다른 페이지·스크립트 화면은 수동 검수가 필요합니다.");

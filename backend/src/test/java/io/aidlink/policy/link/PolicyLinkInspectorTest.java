@@ -65,6 +65,16 @@ class PolicyLinkInspectorTest {
         assertThat(classify(200, "<p>서비스 점검 중입니다</p>" )).isEqualTo(MAINTENANCE);
         assertThat(classify(503, "<p>시스템 점검</p>" )).isEqualTo(MAINTENANCE);
     }
+
+    @Test void namedVoucherGuideRequiresBothPurchaseLimitAndSalesLocation() {
+        String name = "지역사랑상품권(서산사랑상품권)";
+        assertThat(PolicyLinkInspector.classify("https://agency.or.kr/detail", 200,
+                Jsoup.parse("<h2>서산사랑상품권 안내</h2><h3>구매한도</h3><h3>상품권 판매장소</h3>"), name).status())
+                .isEqualTo(CONTENT_MATCH);
+        assertThat(PolicyLinkInspector.classify("https://agency.or.kr/detail", 200,
+                Jsoup.parse("<nav><h2>서산사랑상품권</h2></nav><main>다른 상품 구매한도·판매장소</main>"), name).status())
+                .isEqualTo(OTHER_PAGE);
+    }
     @Test void weatherAndHiddenSiteWidgetsDoNotReplaceTheActualPolicyBody() {
         assertThat(classify(200,"<aside>미세먼지 점검중</aside><div id='contents'><h1>청년 월세 지원</h1><p>지원대상 청년 신청방법 방문</p></div><div hidden>서비스 점검</div>"))
             .isEqualTo(CONTENT_MATCH);
