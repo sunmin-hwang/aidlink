@@ -39,6 +39,29 @@ a {
   color: inherit;
 }
 
+.skip-link {
+  position: fixed;
+  z-index: 100;
+  top: 12px;
+  left: 12px;
+  padding: 12px 16px;
+  border-radius: 8px;
+  background: var(--green);
+  color: white;
+  font-weight: 750;
+  transform: translateY(calc(-100% - 24px));
+}
+
+.skip-link:focus {
+  outline: 3px solid var(--ink);
+  outline-offset: 3px;
+  transform: none;
+}
+
+#main-content {
+  scroll-margin-top: 90px;
+}
+
 button,
 input,
 select {
@@ -123,7 +146,7 @@ select {
 
 .mobile-navigation summary {
   display: inline-flex;
-  min-height: 40px;
+  min-height: 44px;
   align-items: center;
   gap: 7px;
   padding: 0 12px;
@@ -156,6 +179,9 @@ select {
   right: 0;
   display: grid;
   width: min(300px, calc(100vw - 24px));
+  max-height: calc(100dvh - 90px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
   gap: 4px;
   padding: 10px;
   border: 1px solid var(--line);
@@ -2570,11 +2596,8 @@ select:focus {
   }
 
   .auth-back-link {
-    font-size: 0;
-  }
-
-  .auth-back-link span {
-    font-size: 0.92rem;
+    min-height: 44px;
+    font-size: 0.75rem;
   }
 
   .auth-page {
@@ -2595,16 +2618,18 @@ select:focus {
   }
 
   .auth-shell {
-    gap: 42px;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 22px;
   }
 
   .auth-copy h1 {
-    margin: 22px 0;
-    font-size: clamp(2.75rem, 14vw, 4rem);
+    margin: 12px 0 0;
+    font-size: clamp(1.75rem, 8vw, 3rem);
+    line-height: 1.14;
   }
 
-  .auth-benefits {
-    margin-top: 26px;
+  .auth-copy .auth-benefits {
+    display: none;
   }
 
   .auth-card {
@@ -2861,6 +2886,38 @@ select:focus {
   .auth-card .auth-confirm { min-width: 58px; }
 }
 /* Account recovery shares the login card and retains space on narrow screens. */
+.account-outcome-title {
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+
+.account-outcome-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 16px;
+  padding-top: 12px;
+}
+
+.account-outcome-actions > a {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+
+.recovery-shell .account-outcome-actions {
+  padding-inline: clamp(22px, 6vw, 38px);
+  padding-block-end: 28px;
+}
+
+@media (max-width: 480px) {
+  .account-outcome-actions > a {
+    width: 100%;
+  }
+}
 .recovery-shell { display: flex; justify-content: center; padding-block: 3rem; }
 .recovery-shell .auth-card { width: 100%; max-width: 480px; min-width: 0; }
 .recovery-shell .auth-card > p { margin-block: 1rem; line-height: 1.7; overflow-wrap: anywhere; }

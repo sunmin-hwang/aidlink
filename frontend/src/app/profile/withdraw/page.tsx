@@ -26,15 +26,17 @@ export default function WithdrawalPage() {
     finally {setPassword("");setBusy(false);}
   }
   return <main className="page-shell shell narrow-page"><section className="form-section email-change-panel" aria-labelledby="withdraw-title">
-    <header className="page-heading"><span className="eyebrow">ACCOUNT</span>
-      <h1 id="withdraw-title" tabIndex={-1} ref={completed}>{deadline?"탈퇴 요청을 접수했어요":"회원탈퇴"}</h1>
+    <header className="page-heading">
+      <h1 className="account-outcome-title" id="withdraw-title" tabIndex={-1} ref={completed}>{deadline?"탈퇴 요청을 접수했어요":"회원탈퇴"}</h1>
       <p>탈퇴를 요청하면 모든 로그인 세션과 일반 서비스 이용·예약 메일이 중단됩니다.</p>
     </header>
     {deadline?<>
       <p role="status">복구 마감: <strong>{new Date(deadline).toLocaleString("ko-KR",{timeZone:"Asia/Seoul"})} (한국 시간)</strong></p>
       <p>이 시각 전까지 본인 확인 후 탈퇴 취소를 선택하면 같은 계정과 이전 정보를 복구할 수 있습니다. 로그인만으로 복구되지 않습니다.</p>
-      <Link className="primary" href="/auth/recover">탈퇴 취소 및 복구</Link>
-      <p><Link href="/">서비스 소개로 돌아가기</Link></p>
+      <div className="account-outcome-actions">
+        <Link className="primary-link" href="/auth/recover">탈퇴 취소 및 복구</Link>
+        <Link className="secondary-link" href="/">서비스 소개</Link>
+      </div>
     </>:<>
       <ul className="withdrawal-notes">
         <li>요청 시각부터 7일(168시간) 동안 계정과 복구 대상 정보를 보관합니다. 접수 후 정확한 복구 마감 시각을 표시합니다.</li>

@@ -2,11 +2,32 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useRef } from "react";
 import { AuthControls } from "./AuthControls";
+
+const serviceLinks = [
+  { href: "/policies", label: "정책 찾기" },
+  { href: "/bookmarks", label: "저장 정책" },
+  { href: "/analysis", label: "맞춤 분석" },
+  { href: "/simulation", label: "상황 변화" },
+  { href: "/briefings", label: "정책 브리핑" },
+];
 
 export function Navigation() {
   const pathname = usePathname();
+  const mobileMenu = useRef<HTMLDetailsElement>(null);
   const isActive = (href: string) => pathname === href || pathname.startsWith(`${href}/`);
+
+  function closeMenu() {
+    mobileMenu.current?.removeAttribute("open");
+  }
+
+  function renderServiceLinks(onNavigate?: () => void) {
+    return serviceLinks.map(({ href, label }) => (
+      <Link key={href} href={href} aria-current={isActive(href) ? "page" : undefined}
+        className={isActive(href) ? "active" : undefined} onNavigate={onNavigate}>{label}</Link>
+    ));
+  }
 
   if (pathname === "/auth" || pathname.startsWith("/auth/")) {
     return (
@@ -36,29 +57,26 @@ export function Navigation() {
           <span className="brand-name">AID<span>LINK</span></span>
         </Link>
         <div className="nav-links">
-          <Link aria-current={isActive("/policies") ? "page" : undefined} className={isActive("/policies") ? "active" : undefined} href="/policies">정책 찾기</Link>
-          <Link aria-current={isActive("/bookmarks") ? "page" : undefined} className={isActive("/bookmarks") ? "active" : undefined} href="/bookmarks">저장 정책</Link>
-          <Link aria-current={isActive("/analysis") ? "page" : undefined} className={isActive("/analysis") ? "active" : undefined} href="/analysis">맞춤 분석</Link>
-          <Link aria-current={isActive("/simulation") ? "page" : undefined} className={isActive("/simulation") ? "active" : undefined} href="/simulation">상황 변화</Link>
-          <Link aria-current={isActive("/briefings") ? "page" : undefined} className={isActive("/briefings") ? "active" : undefined} href="/briefings">정책 브리핑</Link>
+          {renderServiceLinks()}
         </div>
         <div className="nav-actions">
           <div className="desktop-auth-controls">
             <AuthControls />
           </div>
-          <details className="mobile-navigation">
+          <details className="mobile-navigation" key={pathname} ref={mobileMenu} onKeyDown={event => {
+            if (event.key !== "Escape" || !event.currentTarget.open) return;
+            event.preventDefault();
+            closeMenu();
+            event.currentTarget.querySelector("summary")?.focus();
+          }}>
             <summary>
               <span className="mobile-menu-symbol" aria-hidden="true"></span>
               <span>메뉴</span>
             </summary>
             <div className="mobile-navigation-panel">
-              <Link aria-current={isActive("/policies") ? "page" : undefined} className={isActive("/policies") ? "active" : undefined} href="/policies">정책 찾기</Link>
-              <Link aria-current={isActive("/bookmarks") ? "page" : undefined} className={isActive("/bookmarks") ? "active" : undefined} href="/bookmarks">저장 정책</Link>
-              <Link aria-current={isActive("/analysis") ? "page" : undefined} className={isActive("/analysis") ? "active" : undefined} href="/analysis">맞춤 분석</Link>
-              <Link aria-current={isActive("/simulation") ? "page" : undefined} className={isActive("/simulation") ? "active" : undefined} href="/simulation">상황 변화</Link>
-              <Link aria-current={isActive("/briefings") ? "page" : undefined} className={isActive("/briefings") ? "active" : undefined} href="/briefings">정책 브리핑</Link>
+              {renderServiceLinks(closeMenu)}
               <div className="mobile-auth-controls">
-                <AuthControls />
+                <AuthControls onNavigate={closeMenu} />
               </div>
             </div>
           </details>

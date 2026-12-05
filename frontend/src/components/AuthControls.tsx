@@ -6,7 +6,7 @@ import { apiFetch } from "../lib/api";
 
 type Session = { authenticated: boolean; email: string; roles: string[] };
 
-export function AuthControls() {
+export function AuthControls({ onNavigate }: { onNavigate?: () => void }) {
   const [session, setSession] = useState<Session | null>(null);
 
   useEffect(() => {
@@ -31,12 +31,12 @@ export function AuthControls() {
   }
 
   if (!session) return <span className="auth-loading">확인 중</span>;
-  if (!session.authenticated) return <Link className="auth-link" href="/auth?next=/policies">로그인</Link>;
+  if (!session.authenticated) return <Link className="auth-link" href="/auth?next=/policies" onNavigate={onNavigate}>로그인</Link>;
 
   return (
     <div className="auth-controls">
-      {session.roles.includes("ROLE_ADMIN") && <Link className="admin-link" href="/admin">관리</Link>}
-      <Link className="account-link" href="/profile">내 프로필</Link>
+      {session.roles.includes("ROLE_ADMIN") && <Link className="admin-link" href="/admin" onNavigate={onNavigate}>관리</Link>}
+      <Link className="account-link" href="/profile" onNavigate={onNavigate}>내 프로필</Link>
       <button type="button" onClick={logout}>로그아웃</button>
     </div>
   );

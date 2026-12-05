@@ -33,9 +33,11 @@ export default function RecoverAccountPage() {
     finally {setPassword("");setBusy(false);}
   }
   return <main className="auth-page"><div className="shell recovery-shell"><section className="auth-card" aria-labelledby="restore-title">
-    <header className="auth-card-heading"><span>ACCOUNT RECOVERY</span><h1 id="restore-title" ref={heading} tabIndex={-1}>{done?"계정을 복구했어요":"탈퇴 취소 및 복구"}</h1>
+    <header className="auth-card-heading"><h1 className="account-outcome-title" id="restore-title" ref={heading} tabIndex={-1}>{done?"계정을 복구했어요":"탈퇴 취소 및 복구"}</h1>
       <p>{done?"기존 계정과 복구 대상 정보를 다시 이용할 수 있습니다. 직접 로그인해 주세요. 취소된 메일 예약은 자동으로 다시 보내지 않습니다.":"탈퇴 요청 후 7일 안에 본인 확인을 하고, 탈퇴 취소를 명시적으로 선택해야 복구됩니다."}</p></header>
-    {done?<Link className="primary auth-submit" href="/auth">로그인하러 가기</Link>:<form onSubmit={submit}>
+    {done ? <div className="account-outcome-actions">
+      <Link className="primary-link" href="/auth">로그인하러 가기</Link>
+    </div> : <form onSubmit={submit}>
       {!proof?<>
         <label htmlFor="restore-email">가입 이메일</label><input id="restore-email" type="email" required maxLength={320} autoComplete="email" value={email} disabled={busy} onChange={event=>setEmail(event.target.value)} />
         <label htmlFor="restore-password">현재 비밀번호</label><input id="restore-password" type="password" required maxLength={72} autoComplete="current-password" value={password} disabled={busy} onChange={event=>setPassword(event.target.value)} />
