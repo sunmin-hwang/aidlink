@@ -38,9 +38,11 @@ class FreeBriefingTrialPostgresTest {
         when(users.findByEmailIgnoreCase(anyString())).thenAnswer(i->Optional.ofNullable(accounts.get(i.getArgument(0))));
         when(profiles.existsById(anyLong())).thenReturn(true);profile=mapper.readValue("{\"regionCode\":\"SEOUL\"}",UserProfile.class);
         when(profileService.get(anyString())).thenReturn(profile);when(mail.available(anyString())).thenReturn(true);
-        doReturn(content(false)).when(generator).generate(any(),any());
+        doReturn(content(false)).when(generator).generate(any(),any(),any());
         email=newAccount();id=accounts.get(email).getId();
-        reports=new PersonalBriefingService(users,profiles,profileService,generator,jdbc,mapper);
+        var candidates=mock(WeeklyBriefingCandidates.class);
+        when(candidates.load(anyLong(),any(),any())).thenReturn(new WeeklyBriefingCandidates.Selection(List.of(),Map.of(),false));
+        reports=new PersonalBriefingService(users,profiles,profileService,generator,jdbc,mapper,candidates);
         Clock clock=new Clock(){public ZoneId getZone(){return ZoneOffset.UTC;}public Clock withZone(ZoneId zone){return this;}public Instant instant(){return now;}};
         weekly=new WeeklyBriefingService(jdbc,reports,deliveries,mail,clock,manager,true);
     }
@@ -73,21 +75,21 @@ class FreeBriefingTrialPostgresTest {
     }
     @Test void concurrentDueSubmissionsCommitOneSuccessfulTrial()throws Exception{
         due(false);var entered=new CountDownLatch(1);var release=new CountDownLatch(1);
-        doAnswer(i->{entered.countDown();if(!release.await(10,TimeUnit.SECONDS))throw new IllegalStateException("timeout");return content(false);}).when(generator).generate(any(),any());
+        doAnswer(i->{entered.countDown();if(!release.await(10,TimeUnit.SECONDS))throw new IllegalStateException("timeout");return content(false);}).when(generator).generate(any(),any(),any());
         var pool=Executors.newFixedThreadPool(2);
         try{var first=pool.submit(this::runDue);assertThat(entered.await(10,TimeUnit.SECONDS)).isTrue();pool.submit(this::runDue).get(10,TimeUnit.SECONDS);release.countDown();first.get(10,TimeUnit.SECONDS);
             assertThat(count("briefing_trial")).isEqualTo(1);assertThat(count("personal_briefing")).isEqualTo(1);
         }finally{release.countDown();pool.shutdownNow();}
     }
     @Test void failedGenerationKeepsQuotaAndRequiresAnotherScheduledOccurrence(){
-        due(false);doThrow(new IllegalStateException("synthetic generator failure")).when(generator).generate(any(),any());runDue();
+        due(false);doThrow(new IllegalStateException("synthetic generator failure")).when(generator).generate(any(),any(),any());runDue();
         assertThat(count("briefing_trial")).isZero();assertThat(reports.get(email,latest()).status()).isEqualTo("FAILED");assertThat(weekly.get(email).enabled()).isFalse();
         assertThat(save(true,false).nextRunAt()).isEqualTo(Instant.parse("2031-01-16T00:00:00Z"));
-        now=now.plus(Duration.ofDays(7));doReturn(content(false)).when(generator).generate(any(),any());runDue();
+        now=now.plus(Duration.ofDays(7));doReturn(content(false)).when(generator).generate(any(),any(),any());runDue();
         assertThat(count("briefing_trial")).isEqualTo(1);assertThat(count("personal_briefing")).isEqualTo(2);
     }
     @Test void emptyCompletedReportDoesNotConsumeOrSend(){
-        due(true);doReturn(content(true)).when(generator).generate(any(),any());runDue();
+        due(true);doReturn(content(true)).when(generator).generate(any(),any(),any());runDue();
         assertThat(reports.get(email,latest()).content().items()).isEmpty();assertThat(count("briefing_trial")).isZero();assertThat(weekly.get(email).enabled()).isFalse();verifyNoInteractions(deliveries);
     }
     @Test void ownershipAndFormerSubscriptionReportsRemainSeparated(){

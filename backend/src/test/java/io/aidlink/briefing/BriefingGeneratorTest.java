@@ -15,6 +15,19 @@ import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
 class BriefingGeneratorTest {
+    @Test void weeklySavedAndChangedCandidatesBypassRawSamplingWithoutPromotingEligibility() {
+        var catalog=mock(EligibilityPolicyCatalog.class);
+        var engine=new EligibilityService(new RuleEngine(new ConditionValueResolver()),new NearMissClassifier(),mock(AidLinkMetrics.class));
+        when(catalog.findWithRules(any(),any())).thenReturn(List.of());
+        when(catalog.findPage(any(),any(),anyList(),any(),anyInt(),anyInt(),any())).thenReturn(new PageResult<>(List.of(),0,0,100));
+        var p=policy(400,PolicyAnalysisStatus.RAW,new ConditionRule(ConditionField.REGION,Operator.EQ,List.of("SEOUL"),"서울"),LocalDate.of(2026,12,9),"");
+        var signals=List.of("저장한 정책","최근 7일 대상·신청 조건 변경 감지");
+        var content=new BriefingGenerator(catalog,engine).generate(UserProfileService.emptyProfile(),Instant.parse("2026-12-05T00:00:00Z"),
+            new WeeklyBriefingCandidates.Selection(List.of(p),Map.of(p.id(),signals),false));
+        assertThat(content.items()).hasSize(1);
+        assertThat(content.items().getFirst().reason()).contains("저장한 정책","조건 변경 감지","7일 이내 마감");
+        assertThat(content.items().getFirst().status()).isEqualTo(EligibilityStatus.UNKNOWN);
+    }
     @Test void draftsWithConcreteChecksSurviveTheLimitWithoutBeingPromoted() {
         var catalog=mock(EligibilityPolicyCatalog.class);
         var engine=new EligibilityService(new RuleEngine(new ConditionValueResolver()),new NearMissClassifier(),mock(AidLinkMetrics.class));

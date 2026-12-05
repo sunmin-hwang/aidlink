@@ -27,12 +27,14 @@ public class PersonalBriefingService {
     private final BriefingGenerator generator;
     private final JdbcTemplate jdbc;
     private final ObjectMapper mapper;
+    private final WeeklyBriefingCandidates weeklyCandidates;
 
     public PersonalBriefingService(AppUserJpaRepository users, UserProfileJpaRepository profiles,
                                   UserProfileOperations profileService, BriefingGenerator generator,
-                                  JdbcTemplate jdbc, ObjectMapper mapper) {
+                                  JdbcTemplate jdbc, ObjectMapper mapper, WeeklyBriefingCandidates weeklyCandidates) {
         this.users = users; this.profiles = profiles; this.profileService = profileService;
         this.generator = generator; this.jdbc = jdbc; this.mapper = mapper;
+        this.weeklyCandidates=weeklyCandidates;
     }
 
     public record Access(boolean enabled, String source, boolean subscribed, boolean trialUsed) { }
@@ -101,7 +103,7 @@ public class PersonalBriefingService {
         UUID id = UUID.randomUUID();
         BriefingContent content = null;
         String failure = null;
-        try { content = generator.generate(profile, now); }
+        try { content = generator.generate(profile, now, weeklyCandidates.load(user.getId(),profile.regionCode(),now)); }
         catch (RuntimeException exception) {
             // Persist a failed attempt without exposing profile values or infrastructure details.
             log.warn("Briefing generation failed: report={} type={}", id, exception.getClass().getSimpleName());
