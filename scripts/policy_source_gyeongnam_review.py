@@ -73,6 +73,33 @@ def load(path):
     return json.loads(path.read_text(encoding="utf8"))
 
 
+def admin_manifest(report, inventory):
+    with inventory.open(encoding="utf-8-sig", newline="") as stream:
+        known = {row["external_id"]: row for row in csv.DictReader(stream)}
+    for item in report:
+        external = item["external_id"]
+        fields = item["observed_fields"]
+        original = known.get(external)
+        if (not fields or item["lifecycle_status"] != "ACTIVE" or not original
+                or original["id"] != item["local_policy_id"]):
+            continue
+        displayed_period = fields.get("period", "").strip()
+        listed_period = item["metadata"].get("신청기간", "").strip()
+        entry = {
+            "id": int(item["local_policy_id"]), "external_id": external, "url": item["url"],
+            "conditions": "경남 공식 상세에서 소관기관과 정책명을 대조했다. " + fields["target"][:800],
+            "target_observed": fields["target"][:850],
+            "procedure_observed": (fields.get("procedure") or
+                                   "공식 상세의 신청 안내와 제출서류를 확인한다. " + fields.get("documents", ""))[:780],
+            "period": (f"경남 공식 상세 신청기한은 {displayed_period[:600] or '미표기'}이며 "
+                       f"목록 표시는 {listed_period[:600] or '미표기'}다. "
+                       "현재 접수 여부와 개인 자격은 이 기록으로 확정하지 않는다."),
+        }
+        if displayed_period and listed_period and displayed_period != listed_period:
+            entry["period_comparison"] = {"detail": displayed_period, "catalog": listed_period}
+        yield entry
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("catalog", type=Path)
@@ -80,6 +107,7 @@ def main():
     parser.add_argument("observations", type=Path)
     parser.add_argument("output", type=Path)
     parser.add_argument("--additional-observations", type=Path, action="append", default=[])
+    parser.add_argument("--admin-inventory", type=Path, help="generate the existing local review runner manifest")
     args = parser.parse_args()
     args.output.mkdir(parents=True, exist_ok=True)
     receipts = args.output / "verified"
@@ -108,6 +136,8 @@ def main():
                             list_index=item["metadata"], observed_fields=fields)
             write_json(receipts / (external.replace(":", "-") + ".json"), evidence)
     write_json(args.output / "reviewed.json", report)
+    if args.admin_inventory:
+        write_json(args.output / "admin-manifest.json", list(admin_manifest(report, args.admin_inventory)))
     pending = [item["url"] for item in report if item["http_status"] is None and not item["error"]]
     (args.output / "remaining-urls.txt").write_text("\n".join(pending), encoding="utf8")
     print(json.dumps({

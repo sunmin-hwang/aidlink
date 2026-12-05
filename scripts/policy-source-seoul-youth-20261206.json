@@ -1,0 +1,22 @@
+[
+  {
+    "id": 7255,
+    "external_id": "GOV24:611000019617",
+    "url": "https://www.seoul.go.kr/news/news_notice.do?bbsNo=277&nttNo=466130",
+    "conditions": "서울시 2026년 4차 추가모집 공고 기준, 신청일에 서울에 거주하는 19~39세 청년 가운데 심리지원이 필요한 청년이 대상이다. 의무복무 제대군인은 복무기간에 따라 최대 3년 연장한다.",
+    "procedure_observed": "청년몽땅정보통에서 온라인 신청한다.",
+    "period": "서울시 4차 추가모집 공고는 2026년 9월 10일 17시부터 9월 15일 17시까지로 마감됐다. 일반 정책 상세의 9월 7~10일은 4차 본모집 기간이고, 그 상세에는 연령도 19~34세로 표시되어 있어 이 추가모집에 적용하지 않는다.",
+    "confirm_period": "2026.09.10 17:00 ~ 2026.09.15 17:00",
+    "corroborating_url": "https://youth.seoul.go.kr/infoData/plcyInfo/view.do?key=2309150002&plcyBizId=20261021005400214192"
+  },
+  {
+    "id": 7255,
+    "external_id": "GOV24:611000019617",
+    "url": "https://youth.seoul.go.kr/infoData/plcyInfo/view.do?key=2309150002&plcyBizId=20261021005400214192",
+    "conditions": "서울시 정책 상세에서 서울 거주 청년 대상 마음건강 지원과 온라인 신청 절차를 확인했다. 해당 상세의 연령 상한은 34세이지만 별도 정식 4차 추가모집 공고에는 상한 39세와 제대군인 연령 특례가 명시되어 있으므로 모집 회차별 공고를 적용한다.",
+    "procedure_observed": "청년몽땅정보통에서 온라인 신청한다.",
+    "period": "정책 상세의 2026년 9월 7~10일과 별개로 서울시 4차 추가모집은 9월 10일 17시부터 9월 15일 17시까지였다. 확인한 두 회차는 종료됐다.",
+    "period_review_required_reason": "본모집과 추가모집의 접수 날짜가 다르고 양쪽 모두 종료됐다. 다음 회차 접수일은 확인되지 않았다.",
+    "corroborating_url": "https://www.seoul.go.kr/news/news_notice.do?bbsNo=277&nttNo=466130"
+  }
+]
