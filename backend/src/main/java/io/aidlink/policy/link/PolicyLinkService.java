@@ -18,6 +18,7 @@ import java.util.function.Supplier;
 @Service
 @Profile("postgres")
 public class PolicyLinkService {
+    static final String POLICY_HASH="md5(jsonb_build_array(name,provider,external_id,category,region_code,target_description,support_content,application_method,required_documents,application_period_raw,source_url,application_url)::text)";
     private static final long LOCK_KEY = 418632017;
     private final JdbcTemplate jdbc;
     private final PolicyLinkInspector inspector;
@@ -70,30 +71,40 @@ public class PolicyLinkService {
 
     private LinkView inspectAndSave(long id, String candidateUrl) {
         LinkView policy = get(id);
+        String hash=policyHash(id);
         String url = candidateUrl == null || candidateUrl.isBlank()
                 ? (policy.verifiedSourceUrl() == null ? policy.sourceUrl() : policy.verifiedSourceUrl())
                 : candidateUrl.trim();
         if (url.length() > 4000) throw new IllegalArgumentException("주소가 너무 깁니다.");
         LinkCheckResult result = inspector.inspect(url, policy.policyName());
-        boolean match = result.status() == LinkCheckResult.Status.CONTENT_MATCH;
-        int failures = match ? 0 : url.equals(policy.checkedUrl()) ? policy.failures() + 1 : 1;
-        Instant now = Instant.now();
-        Instant next = now.plus(Duration.ofDays(match ? 7 : Math.min(7, 1L << Math.min(failures - 1, 3))));
-        jdbc.update("""
-                UPDATE policy SET source_link_checked_url = ?, source_link_status = ?, source_link_checked_at = ?,
-                    source_link_final_url = ?, source_link_http_status = ?, source_link_reason = ?,
-                    source_link_failures = ?, source_link_next_check_at = ?,
-                    source_link_published_usable = CASE WHEN coalesce(verified_source_url, source_url) = ?
-                        THEN ? ELSE source_link_published_usable END WHERE id = ?
-                """, url, result.status().name(), Timestamp.from(now), result.finalUrl(), result.httpStatus(),
-                result.reason(), failures, Timestamp.from(next), url, match, id);
-        // Separate commits finish before cache invalidation; API source and review metadata are preserved.
+        recordCheck(id,url,result,Instant.now(),hash);
         cache.evictAll();
         return get(id);
     }
 
+    String policyHash(long id){return jdbc.queryForObject("SELECT "+POLICY_HASH+" FROM policy WHERE id=?",String.class,id);}
+
+    void recordCheck(long id,String url,LinkCheckResult result,Instant now,String hash) {
+        LinkView policy=get(id);
+        boolean match = result.status() == LinkCheckResult.Status.CONTENT_MATCH;
+        int failures = match ? 0 : url.equals(policy.checkedUrl()) ? policy.failures() + 1 : 1;
+        Instant next = now.plus(Duration.ofDays(match ? 7 : Math.min(7, 1L << Math.min(failures - 1, 3))));
+        int updated=jdbc.update("""
+                UPDATE policy SET source_link_checked_url = ?, source_link_status = ?, source_link_checked_at = ?,
+                    source_link_final_url = ?, source_link_http_status = ?, source_link_reason = ?,
+                    source_link_failures = ?, source_link_next_check_at = ?,
+                    source_link_published_usable = CASE WHEN coalesce(verified_source_url, source_url) = ?
+                        THEN ? ELSE source_link_published_usable END,source_link_checked_policy_hash=? WHERE id = ?
+                """+" AND lifecycle_status='ACTIVE' AND "+POLICY_HASH+"=?", url, result.status().name(), Timestamp.from(now), result.finalUrl(), result.httpStatus(),
+                result.reason(), failures, Timestamp.from(next), url, match,hash,id,hash);
+        if(updated!=1)throw new ResponseStatusException(HttpStatus.CONFLICT,"정책 내용이 변경되었습니다. 다시 탐색·점검해 주세요.");
+    }
+
     public LinkView approve(long id, String url, String evidence, String reviewer) {
-        return locked(() -> {
+        var result=locked(() -> approveChecked(id,url,evidence,reviewer));cache.evictAll();return result;
+    }
+
+    LinkView approveChecked(long id,String url,String evidence,String reviewer) {
             if (url == null || evidence == null || evidence.trim().length() < 20 || evidence.length() > 4000) {
                 throw new IllegalArgumentException("정책명·제공기관·지원 대상·신청 절차를 확인한 근거를 20자 이상 남겨 주세요.");
             }
@@ -101,14 +112,14 @@ public class PolicyLinkService {
                     UPDATE policy SET verified_source_url = source_link_checked_url, source_link_verified_at = ?,
                         source_link_reviewed_by = ?, source_link_review_evidence = ?, source_link_published_usable = TRUE
                     WHERE id = ? AND source_link_checked_url = ? AND source_link_status = 'CONTENT_MATCH'
-                        AND source_link_checked_at >= ?
-                    """, Timestamp.from(Instant.now()), reviewer, evidence.trim(), id, url.trim(),
+                        AND source_link_checked_at >= ? AND lifecycle_status='ACTIVE'
+                    """+" AND source_link_checked_policy_hash="+POLICY_HASH, Timestamp.from(Instant.now()), reviewer, evidence.trim(), id, url.trim(),
                     Timestamp.from(Instant.now().minus(Duration.ofHours(24))));
             if (changed != 1) throw new ResponseStatusException(HttpStatus.CONFLICT, "24시간 이내에 본문 일치로 점검한 주소만 등록할 수 있습니다. 먼저 다시 점검해 주세요.");
-            cache.evictAll();
             return get(id);
-        });
     }
+
+    void invalidate(){cache.evictAll();}
 
     public Map<String, Integer> checkDue(int limit) {
         if (limit < 1 || limit > 50) throw new IllegalArgumentException("한 번에 1~50건만 점검할 수 있습니다.");
@@ -124,7 +135,7 @@ public class PolicyLinkService {
         });
     }
 
-    private <T> T locked(Supplier<T> action) {
+    <T> T locked(Supplier<T> action) {
         // Session lock also excludes manual checks/approval on other backend instances.
         return jdbc.execute((ConnectionCallback<T>) connection -> {
             try (var lock = connection.prepareStatement("SELECT pg_try_advisory_lock(?)")) {

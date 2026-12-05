@@ -94,6 +94,10 @@ aidlink:
       allowed-recipients: ${AIDLINK_BRIEFING_MAIL_ALLOWED_RECIPIENTS:}
       poll-ms: ${AIDLINK_BRIEFING_MAIL_POLL_MS:10000}
   links:
+    discovery:
+      scheduling-enabled: ${AIDLINK_LINK_DISCOVERY_SCHEDULING_ENABLED:false}
+      cron: ${AIDLINK_LINK_DISCOVERY_CRON:0 15 * * * *}
+      batch-size: ${AIDLINK_LINK_DISCOVERY_BATCH_SIZE:1}
     scheduling-enabled: ${AIDLINK_LINK_CHECK_SCHEDULING_ENABLED:false}
     cron: ${AIDLINK_LINK_CHECK_CRON:0 */30 * * * *}
     batch-size: ${AIDLINK_LINK_CHECK_BATCH_SIZE:20}

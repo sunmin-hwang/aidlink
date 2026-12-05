@@ -27,6 +27,9 @@ public class AdminPolicyLinkController {
         return service.list(page, status, query);
     }
 
+    @GetMapping("/{id}")
+    public PolicyLinkService.LinkView get(@PathVariable long id){return service.get(id);}
+
     @PostMapping("/{id}/check")
     public PolicyLinkService.LinkView check(@PathVariable long id, @Valid @RequestBody CheckRequest request) {
         return service.check(id, request.url());
