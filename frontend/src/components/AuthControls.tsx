@@ -4,27 +4,31 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { apiFetch } from "../lib/api";
 
-type Session = { authenticated: boolean; email: string; roles: string[] };
+type Session = { authenticated: boolean; roles: string[] };
 
-export function AuthControls({ onNavigate }: { onNavigate?: () => void }) {
+export function useHeaderSession() {
   const [session, setSession] = useState<Session | null>(null);
 
   useEffect(() => {
-    let stale = false;
+    const controller = new AbortController();
     const clearSession = () => {
-      stale = true;
-      setSession({ authenticated: false, email: "", roles: [] });
+      controller.abort();
+      setSession({ authenticated: false, roles: [] });
     };
     window.addEventListener("aidlink:session-ended", clearSession);
-    apiFetch<Session>("/api/v1/auth/me")
-      .then(value => { if (!stale) setSession(value); })
-      .catch(() => { if (!stale) clearSession(); });
+    apiFetch<Session>("/api/v1/auth/me", { signal: controller.signal, cache: "no-store" })
+      .then(value => { if (!controller.signal.aborted) setSession(value); })
+      .catch(() => { if (!controller.signal.aborted) clearSession(); });
     return () => {
-      stale = true;
+      controller.abort();
       window.removeEventListener("aidlink:session-ended", clearSession);
     };
   }, []);
 
+  return session;
+}
+
+export function AuthControls({ session, onNavigate }: { session: Session | null; onNavigate?: () => void }) {
   async function logout() {
     await apiFetch<void>("/api/v1/auth/logout", { method: "POST" });
     window.location.href = "/";

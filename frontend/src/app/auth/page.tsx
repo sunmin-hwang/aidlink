@@ -6,19 +6,20 @@ import Link from "next/link";
 
 type Mode = "login" | "register" | "registered";
 
-const allowedDestinations = ["/policies", "/bookmarks", "/profile", "/analysis", "/simulation", "/admin"];
+const allowedDestinations = ["/policies", "/bookmarks", "/profile", "/analysis", "/simulation", "/briefings", "/admin"];
 
 function destinationAfterLogin(): string {
   const requested = new URLSearchParams(window.location.search).get("next");
   if (!requested) return "/policies";
 
-  const destination = new URL(requested, window.location.origin);
-  const allowed = destination.origin === window.location.origin
-    && allowedDestinations.some((path) => destination.pathname === path || destination.pathname.startsWith(`${path}/`));
-
-  return allowed
-    ? `${destination.pathname}${destination.search}${destination.hash}`
-    : "/policies";
+  try {
+    const destination = new URL(requested, window.location.origin);
+    const allowed = destination.origin === window.location.origin
+      && allowedDestinations.some((path) => destination.pathname === path || destination.pathname.startsWith(`${path}/`));
+    return allowed ? `${destination.pathname}${destination.search}${destination.hash}` : "/policies";
+  } catch {
+    return "/policies";
+  }
 }
 
 export default function AuthPage() {

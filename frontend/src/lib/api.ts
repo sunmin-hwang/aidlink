@@ -45,7 +45,8 @@ export async function apiFetch<T>(
   const mutating = !["GET", "HEAD", "OPTIONS"].includes(method);
   const headers = new Headers(init.headers);
 
-  if (mutating) {
+  // These two entry points are exempt in the backend SecurityFilterChain.
+  if (mutating && path !== "/api/v1/auth/login" && path !== "/api/v1/auth/register") {
     const csrf = await csrfHeaders();
     Object.entries(csrf).forEach(([name, value]) => headers.set(name, value));
   }
