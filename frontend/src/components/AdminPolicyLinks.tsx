@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import { apiFetch, ApiError } from "../lib/api";
+import AdminPolicyDiscovery from "./AdminPolicyDiscovery";
 
 const statusLabels: Record<string, string> = {
   UNCHECKED: "미점검", CONTENT_MATCH: "본문 일치 후보", OTHER_PAGE: "본문 확인 필요",
@@ -94,6 +95,9 @@ export default function AdminPolicyLinks() {
         <div className="deletion-impact-panel source-link-editor">
           {!selected ? <p>정책을 선택해 제공기관의 원문 후보 주소를 점검해 주세요.</p> : <>
             <h3>{selected.policyName}</h3><p>{selected.provider}</p>
+            <AdminPolicyDiscovery key={selected.policyId} policyId={selected.policyId} onBusy={setBusy} onApproved={async()=>{
+              setSelected(await apiFetch<PolicyLink>(`/api/v1/admin/policies/links/${selected.policyId}`));refresh();
+            }}/>
             <dl><dt>수집 원본</dt><dd>{selected.sourceUrl || "없음"}</dd><dt>게시용 검수 주소</dt><dd>{selected.verifiedSourceUrl || "미등록"}</dd><dt>최근 점검</dt><dd>{statusLabels[selected.status] || "확인 필요"} · {dateOf(selected.checkedAt)} · HTTP {selected.httpStatus ?? "미확인"}</dd><dt>최종 이동 주소</dt><dd>{selected.finalUrl || "미확인"}</dd><dt>판정 사유</dt><dd>{selected.reason || "아직 점검하지 않았습니다."}</dd><dt>연속 실패·다음 점검</dt><dd>{selected.failures}회 · {dateOf(selected.nextCheckAt)}</dd><dt>마지막 검수</dt><dd>{dateOf(selected.verifiedAt)} · {selected.reviewedBy || "기존 검수 기록"}</dd><dt>검수 근거</dt><dd>{selected.reviewEvidence || "미기록"}</dd></dl>
             <label>제공기관 원문 후보<input type="url" maxLength={4000} value={url} disabled={busy} onChange={(event) => { setUrl(event.target.value); setConfirmed(false); }} placeholder="https://제공기관/정책본문" /></label>
             <p>공공·비영리·교육기관의 국내 주소를 점검합니다. 주소를 비우면 기존 게시용 주소 또는 수집 원본을 확인합니다.</p>

@@ -2746,6 +2746,17 @@ select:focus {
 .source-link-editor > .source-link-confirm { display: flex; align-items: flex-start; font-weight: 400; }
 .source-link-confirm input { flex: 0 0 20px; width: 20px; height: 20px; min-height: 0; padding: 0; margin: 4px 0 0; }
 .source-link-editor button { max-width: 100%; white-space: normal; }
+.source-discovery { margin: 24px 0; padding: 20px 0; border-block: 1px solid var(--line); min-width: 0; }
+.source-discovery h4 { margin: 12px 0; }
+.discovery-candidates { list-style: none; padding: 0; display: grid; gap: 16px; }
+.discovery-candidates li { min-width: 0; }
+.discovery-candidates button { text-align: left; }
+.discovery-url { display: block; overflow-wrap: anywhere; color: var(--muted); font-size: .85rem; margin-top: 6px; }
+.discovery-review > label { display: grid; gap: 8px; margin: 18px 0; }
+.discovery-review > .source-link-confirm { display: flex; align-items: flex-start; }
+.discovery-review > a { display: inline-block; margin: 12px 12px 12px 0; overflow-wrap: anywhere; }
+.source-discovery details { margin-top: 20px; }
+.source-discovery details li { margin: 12px 0; overflow-wrap: anywhere; }
 
 .page-shell {
   animation: service-page-enter 360ms cubic-bezier(0.22, 1, 0.36, 1) both;
