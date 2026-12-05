@@ -1,5 +1,6 @@
 package io.aidlink.ai.infrastructure.jpa;
 
+import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import io.aidlink.ai.application.PolicyRuleCandidateStore;
@@ -12,6 +13,7 @@ import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
+import java.util.Map;
 import java.util.Optional;
 
 @Repository
@@ -46,6 +48,8 @@ public class JpaPolicyRuleCandidateStore implements PolicyRuleCandidateStore {
         ObjectNode candidateJson = objectMapper.createObjectNode();
         candidateJson.set("rule", candidate.rule());
         candidateJson.set("ambiguities", objectMapper.valueToTree(candidate.ambiguities()));
+        candidateJson.set("sources", objectMapper.valueToTree(candidate.sources()));
+        candidateJson.put("manualReview", candidate.manualReview());
         PolicyRuleCandidateEntity saved = candidateRepository.save(new PolicyRuleCandidateEntity(
                 policy,
                 sourceTextHash,
@@ -76,7 +80,11 @@ public class JpaPolicyRuleCandidateStore implements PolicyRuleCandidateStore {
                 entity.getParserModel(),
                 entity.getResponseId(),
                 entity.getInputTokens(),
-                entity.getOutputTokens()
+                entity.getOutputTokens(),
+                json.path("sources").isObject()
+                        ? objectMapper.convertValue(json.get("sources"), new TypeReference<Map<String, String>>() { })
+                        : Map.of(),
+                json.path("manualReview").asBoolean()
         );
         return new StoredPolicyRuleCandidate(
                 entity.getId(),

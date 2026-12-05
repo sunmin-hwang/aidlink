@@ -91,7 +91,16 @@ public class AutomaticRuleValidator {
                 unsupportedPenalty
         );
 
-        boolean requiresReview = !domainMappingValid
+        if (!stored.candidate().sources().isEmpty()
+                && !stored.candidate().sources().equals(sourceText.snapshot())) {
+            issues.add(error("SOURCE_SNAPSHOT_CHANGED", "$", "Policy evidence changed after condition extraction"));
+        }
+        if (stored.candidate().manualReview()) {
+            issues.add(new RuleValidationIssue("OFFICIAL_REVIEW_REQUIRED", RuleValidationSeverity.WARNING,
+                    "$", "Compare the proposed conditions with the provider's current official notice"));
+        }
+        boolean requiresReview = stored.candidate().manualReview()
+                || !domainMappingValid
                 || counters.conditions == 0
                 || counters.supportedFields != counters.conditions
                 || counters.sourceMatches != counters.conditions

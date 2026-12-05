@@ -49,28 +49,28 @@ public class PolicyRuleParsingService {
     public PolicyRuleCandidate parsePolicy(long policyId) {
         var policy = policyCatalog.findById(policyId)
                 .orElseThrow(() -> new IllegalArgumentException("Policy not found: " + policyId));
-        PolicyQualificationText sourceText = new PolicyQualificationText(
-                policy.id(),
-                policy.name(),
-                policy.targetDescription(),
-                policy.description(),
-                ""
-        );
+        PolicyQualificationText sourceText = PolicyQualificationText.from(policy);
         String textHash = sourceTextHash(sourceText);
         var existing = candidateStore.findLatest(policyId);
         if (existing.isPresent() && existing.get().sourceTextHash().equals(textHash)) {
             return existing.get().candidate();
         }
 
-        String lockKey = "ai-policy-parse:" + textHash;
+        String lockKey = "ai-policy-parse:" + policyId;
         String lockToken = operationLock.tryAcquire(lockKey, Duration.ofMinutes(5))
                 .orElseThrow(() -> new IllegalStateException(
                         "The same policy content is already being parsed"));
         try {
+            var storedDuringLock = candidateStore.findLatest(policyId);
+            if (storedDuringLock.isPresent() && storedDuringLock.get().sourceTextHash().equals(textHash)) {
+                return storedDuringLock.get().candidate();
+            }
             long startedAt = System.nanoTime();
             PolicyRuleCandidate candidate;
             try {
-                candidate = parser.parse(sourceText);
+                candidate = parser.parse(sourceText).withSources(sourceText.snapshot());
+            } catch (PolicyParsingDeferredException exception) {
+                throw exception;
             } catch (RuntimeException exception) {
                 metrics.recordAiRequest(
                         false,
@@ -91,6 +91,14 @@ public class PolicyRuleParsingService {
                     candidate.inputTokens(),
                     candidate.outputTokens()
             );
+            boolean sourceUnchanged = policyCatalog.findById(policyId)
+                    .map(PolicyQualificationText::from)
+                    .map(this::sourceTextHash)
+                    .filter(textHash::equals)
+                    .isPresent();
+            if (!sourceUnchanged) {
+                throw new IllegalStateException("Policy source changed during condition extraction");
+            }
             candidateStore.save(policyId, textHash, candidate);
             return candidate;
         } finally {
@@ -100,7 +108,9 @@ public class PolicyRuleParsingService {
 
     private String sourceTextHash(PolicyQualificationText sourceText) {
         try {
-            return hasher.hash(objectMapper.valueToTree(sourceText));
+            return hasher.hash(objectMapper.createObjectNode()
+                    .put("parser", parser.cacheNamespace())
+                    .set("source", objectMapper.valueToTree(sourceText)));
         } catch (IllegalArgumentException exception) {
             throw new IllegalStateException("Could not serialize policy qualification text", exception);
         }

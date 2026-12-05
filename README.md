@@ -403,6 +403,14 @@ FROM policy
 WHERE external_id LIKE 'GOV24:%';
 ```
 
+### 선택 · 조건 추출 시범 기능
+
+AI Studio에서 무료 등급과 모델을 확인한 뒤 로컬 `.env` 또는 서버 `.env.aws`에 `AIDLINK_GEMINI_API_KEY`를 입력합니다. `AIDLINK_GEMINI_ENABLED=true`이면 관리자 정책 검수 화면에서 후보를 만들 수 있습니다. 사용할 모델은 `AIDLINK_GEMINI_MODEL`로 지정하며 기본값은 `gemini-3.5-flash-lite`입니다. 실제 키는 로그나 Git에 기록하지 않습니다. [Gemini 요금](https://aistudio.google.com/docs/pricing#gemini-3.5-flash-lite) · [프로젝트별 호출 한도](https://aistudio.google.com/docs/rate-limits)
+
+자동 처리를 쓰려면 `AIDLINK_AI_PIPELINE_SCHEDULING_ENABLED=true`와 신규·변경 수집을 시작할 시각을 ISO 8601 형식의 `AIDLINK_GEMINI_AFTER`에 지정합니다. 기본 실행 시각은 한국시간 03:30입니다. 후보는 정부24 출처, 근거 문구, 조건 트리, 불확실성을 보관하며 기존 Rule 검증을 거쳐 검토 대기열로 이동합니다.
+
+`AIDLINK_GEMINI_MAX_CALLS_PER_DAY`의 기본값은 백엔드 프로세스당 최근 24시간 5회입니다. 실패한 호출도 계산하며 1~20 범위에서 설정합니다. 재기동 시 앱 카운터는 초기화되므로 프로젝트의 실제 무료 한도도 확인합니다. 입력과 출력 크기를 제한하며 사용자 프로필이나 메일을 모델에 전송하지 않습니다.
+
 ## 11. 수정과 재배포
 
 ```text

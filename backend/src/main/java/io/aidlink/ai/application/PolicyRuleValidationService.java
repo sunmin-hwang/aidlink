@@ -43,13 +43,7 @@ public class PolicyRuleValidationService {
         var candidate = candidateStore.findLatest(policyId)
                 .orElseThrow(() -> new IllegalStateException(
                         "No AI rule candidate exists for policy: " + policyId));
-        var sourceText = new PolicyQualificationText(
-                policy.id(),
-                policy.name(),
-                policy.targetDescription(),
-                policy.description(),
-                ""
-        );
+        var sourceText = PolicyQualificationText.from(policy);
         PolicyRuleValidationResult result = validator.validate(candidate, sourceText);
         validationStore.save(result);
         metrics.recordValidation(result.status());
@@ -57,16 +51,17 @@ public class PolicyRuleValidationService {
             boolean unsupported = result.issues().stream().anyMatch(issue ->
                     issue.code().equals("MANUAL_REVIEW_REQUIRED")
                             || issue.code().startsWith("UNSUPPORTED_"));
-            reviewQueue.enqueue(
-                    policyId,
-                    unsupported
-                            ? AdminReviewReason.UNSUPPORTED_EXPRESSION
-                            : AdminReviewReason.VALIDATION_FAILED,
-                    BigDecimal.valueOf(100L - result.score()
-                            + result.issues().stream()
-                            .filter(issue -> issue.severity().name().equals("ERROR"))
-                            .count() * 10L)
-            );
+            long errors = result.issues().stream()
+                    .filter(issue -> issue.severity().name().equals("ERROR")).count();
+            AdminReviewReason reason;
+            if (unsupported) {
+                reason = AdminReviewReason.UNSUPPORTED_EXPRESSION;
+            } else if (candidate.candidate().manualReview() && errors == 0) {
+                reason = AdminReviewReason.OFFICIAL_REVIEW_REQUIRED;
+            } else {
+                reason = AdminReviewReason.VALIDATION_FAILED;
+            }
+            reviewQueue.enqueue(policyId, reason, BigDecimal.valueOf(100L - result.score() + errors * 10L));
         }
         return result;
     }

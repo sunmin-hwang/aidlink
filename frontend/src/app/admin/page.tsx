@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import { apiFetch, ApiError } from "../../lib/api";
 import { paginationItems } from "../../lib/pagination";
+import { policyUrl } from "../../lib/policy-links";
 import AdminPolicyLinks from "../../components/AdminPolicyLinks";
 import AdminPolicyPeriods from "../../components/AdminPolicyPeriods";
 
@@ -31,8 +32,8 @@ type Analysis = {
   policyId: number;
   policyName: string;
   analysisStatus: string;
-  latestCandidate: { candidate: { rule: unknown; ambiguities: string[]; model: string } } | null;
-  latestValidation: { status: string; score: number; issues: unknown[]; rule: unknown } | null;
+  latestCandidate: { id: number; candidate: { rule: unknown; ambiguities: string[]; model: string; sources?: Record<string, string> } } | null;
+  latestValidation: { candidateId: number; status: string; score: number; issues: unknown[]; rule: unknown } | null;
 };
 
 type LifecycleStatus = "ACTIVE" | "EXPIRED" | "SOURCE_REMOVED" | "ARCHIVED";
@@ -146,8 +147,10 @@ export default function AdminPage() {
 
   const loadAnalysis = useCallback(async (id: number) => {
     const result = await apiFetch<Analysis>(`/api/v1/admin/policies/${id}/analysis`);
-    setAnalysis(result);
-    const rule = result.latestValidation?.rule ?? result.latestCandidate?.candidate.rule;
+    const validation = result.latestValidation?.candidateId === result.latestCandidate?.id
+      ? result.latestValidation : null;
+    setAnalysis({ ...result, latestValidation: validation });
+    const rule = validation?.rule ?? result.latestCandidate?.candidate.rule;
     setRuleText(rule ? JSON.stringify(rule, null, 2) : "");
   }, []);
 
@@ -249,6 +252,10 @@ export default function AdminPage() {
     }
   }
 
+  const candidate = analysis?.latestCandidate?.candidate;
+  const datasetUrl = policyUrl(candidate?.sources?.datasetUrl);
+  const providerUrl = policyUrl(candidate?.sources?.providerUrl);
+
   return (
     <main className="page-shell shell admin-page">
       <header className="page-heading">
@@ -267,7 +274,7 @@ export default function AdminPage() {
             {reviewPage?.content.length === 0 && <p>현재 검수 대기 항목이 없습니다.</p>}
             {reviewPage?.content.map((review) => (
               <button className={policyId === review.policyId ? "selected" : ""} key={review.id} type="button" onClick={() => setPolicyId(review.policyId)}>
-                <span>{review.reason}</span>
+                <span>{review.reason === "OFFICIAL_REVIEW_REQUIRED" ? "공식 원문 대조 필요" : review.reason}</span>
                 <b>{review.policyName}</b>
                 <small>우선순위 {review.priorityScore} · {review.status}</small>
               </button>
@@ -302,6 +309,19 @@ export default function AdminPage() {
                   <strong>{analysis.latestValidation?.status ?? "미실행"}</strong>
                   <small>{analysis.latestValidation ? `${analysis.latestValidation.score}점 · 이슈 ${analysis.latestValidation.issues.length}개` : "후보 생성 후 검증할 수 있습니다."}</small>
                 </div>
+                {(datasetUrl || providerUrl || (candidate?.ambiguities.length ?? 0) > 0) && (
+                  <details className="source-discovery">
+                    <summary>조건 후보의 출처와 확인할 점</summary>
+                    {candidate?.sources?.externalId && <p>{candidate.sources.externalId}</p>}
+                    <div className="detail-actions">
+                      {datasetUrl && <a className="secondary-link" href={datasetUrl} target="_blank" rel="noreferrer">정부24 데이터 출처</a>}
+                      {providerUrl && <a className="secondary-link" href={providerUrl} target="_blank" rel="noreferrer">제공기관 원문</a>}
+                    </div>
+                    {candidate?.ambiguities.length ? <ul>
+                      {candidate.ambiguities.map((value, index) => <li key={index}>{value}</li>)}
+                    </ul> : null}
+                  </details>
+                )}
                 <label className="rule-editor">구조화 Rule JSON<textarea spellCheck={false} value={ruleText} onChange={(event) => setRuleText(event.target.value)} placeholder="AI 후보가 생성되면 Rule JSON이 표시됩니다." /></label>
                 {busy && <p className="saved-message">{busy} 처리 중…</p>}
               </>

@@ -121,6 +121,12 @@ aidlink:
       scheduling-enabled: ${AIDLINK_AI_PIPELINE_SCHEDULING_ENABLED:false}
       cron: ${AIDLINK_AI_PIPELINE_CRON:0 30 3 * * *}
       max-per-run: ${AIDLINK_AI_PIPELINE_MAX_PER_RUN:50}
+    gemini:
+      enabled: ${AIDLINK_GEMINI_ENABLED:false}
+      api-key: ${AIDLINK_GEMINI_API_KEY:}
+      model: ${AIDLINK_GEMINI_MODEL:gemini-3.5-flash-lite}
+      after: ${AIDLINK_GEMINI_AFTER:}
+      max-calls-per-day: ${AIDLINK_GEMINI_MAX_CALLS_PER_DAY:5}
     openai:
       enabled: ${AIDLINK_OPENAI_ENABLED:false}
       base-url: ${AIDLINK_OPENAI_BASE_URL:https://api.openai.com/v1}

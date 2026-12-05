@@ -6,4 +6,8 @@ import io.aidlink.ai.domain.PolicyRuleCandidate;
 public interface PolicyRuleParser {
 
     PolicyRuleCandidate parse(PolicyQualificationText sourceText);
+
+    default String cacheNamespace() {
+        return "";
+    }
 }
