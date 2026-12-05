@@ -53,12 +53,22 @@ def observation_index(directories):
     for directory in directories:
         for path in sorted(directory.glob("*.json")):
             entry = json.loads(path.read_text(encoding="utf8"))
-            if entry.get("collected_url"):
-                observations[entry["collected_url"]] = entry
+            url = entry.get("collected_url")
+            if not url:
+                continue
+            previous = observations.get(url, {})
+            if previous.get("verified_external_ids"):
+                if not entry.get("verified_external_ids") or entry.get("http_status") != 200:
+                    continue
+                if previous.get("final_url") == entry.get("final_url"):
+                    entry["verified_external_ids"] = sorted(
+                        set(previous["verified_external_ids"]) | set(entry["verified_external_ids"])
+                    )
+            observations[url] = entry
     return observations
 
 
-def coverage(inventory, observations):
+def coverage(inventory, observations, catalog_matches):
     verified = defaultdict(list)
     for entry in observations.values():
         if entry.get("http_status") == 200 and url_parts(entry.get("final_url")):
@@ -71,7 +81,9 @@ def coverage(inventory, observations):
         raw_application = policy.get("raw_application_url") or ""
         application = application_candidate(raw_application)
         public = (policy.get("verified_source_url") or "") if policy["source_link_published_usable"] else ""
-        candidates = dict.fromkeys(url for url in (detail, application) if url)
+        catalog = [entry for entry in catalog_matches.get(external, [])
+                   if entry["provider"] == policy["provider"] and url_parts(entry["url"])]
+        candidates = dict.fromkeys(url for url in (detail, application, *(entry["url"] for entry in catalog)) if url)
         evidence = {url: observations[url] for url in candidates if url in observations}
         for entry in verified[external]:
             evidence[entry["collected_url"]] = entry
@@ -80,7 +92,7 @@ def coverage(inventory, observations):
             state = "PUBLIC_BODY_CONFIRMED"
         elif confirmed:
             state = "CONFIRMED_OFFICIAL_LINK"
-        elif detail or application:
+        elif candidates:
             state = "COLLECTED_PENDING_VERIFICATION"
         elif external.startswith("SAMPLE-") and policy["lifecycle_status"] == "ARCHIVED":
             state = "ARCHIVED_SAMPLE_WITHOUT_OFFICIAL_LINK"
@@ -92,6 +104,9 @@ def coverage(inventory, observations):
             "state": state, "published_official_url": public, "gov24_detail_candidate": detail,
             "raw_gov24_detail_url": raw_detail, "application_candidate": application,
             "raw_application_url": raw_application,
+            "official_catalog_candidates": json.dumps([
+                {key: entry[key] for key in ("url", "title", "provider", "metadata")} for entry in catalog
+            ], ensure_ascii=False) if catalog else "",
             "confirmed_link_url": confirmed["final_url"] if confirmed else "",
             "confirmed_link_type": confirmed.get("link_type", "") if confirmed else "",
             "http_observations": json.dumps([
@@ -117,11 +132,16 @@ def main():
     parser.add_argument("inventory", type=Path)
     parser.add_argument("output", type=Path)
     parser.add_argument("--observations", type=Path, action="append", default=[])
+    parser.add_argument("--catalog-matches", type=Path, action="append", default=[])
     args = parser.parse_args()
     inventory = json.loads(args.inventory.read_text(encoding="utf8"))
     if not inventory or len({row["external_id"] for row in inventory}) != len(inventory):
         parser.error("inventory must contain policies with unique external IDs")
-    ledger = list(coverage(inventory, observation_index(args.observations)))
+    matches = defaultdict(list)
+    for path in args.catalog_matches:
+        for entry in json.loads(path.read_text(encoding="utf8")):
+            matches[entry["external_id"]].append(entry)
+    ledger = list(coverage(inventory, observation_index(args.observations), matches))
     args.output.mkdir(parents=True, exist_ok=True)
     csv_write(args.output / "all-policies.csv", ledger, ledger[0])
     waiting = [row for row in ledger if row["state"] in {
@@ -134,6 +154,7 @@ def main():
         "coverage_states": dict(Counter(row["state"] for row in ledger)),
         "active_states": dict(Counter(row["state"] for row in ledger if row["lifecycle_status"] == "ACTIVE")),
         "gov24_detail_candidates": sum(bool(row["gov24_detail_candidate"]) for row in ledger),
+        "institution_catalog_policy_candidates": sum(bool(row["official_catalog_candidates"]) for row in ledger),
         "application_policy_candidates": sum(bool(row["application_candidate"]) for row in ledger),
         "unique_application_candidates": len({row["application_candidate"] for row in ledger
                                               if row["application_candidate"]}),
