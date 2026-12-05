@@ -8,6 +8,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicReference;
 
 @Component
 @ConditionalOnProperty(
@@ -19,6 +20,7 @@ import java.util.concurrent.ConcurrentHashMap;
 public class InMemoryRateLimiter implements RateLimiter {
 
     private final Map<String, WindowCounter> counters = new ConcurrentHashMap<>();
+    private final AtomicReference<Instant> nextCleanup = new AtomicReference<>(Instant.EPOCH);
 
     @Override
     public boolean tryAcquire(String key, int limit, Duration window) {
@@ -26,6 +28,10 @@ public class InMemoryRateLimiter implements RateLimiter {
             throw new IllegalArgumentException("Rate limit and window must be positive");
         }
         Instant now = Instant.now();
+        Instant cleanup = nextCleanup.get();
+        if (!now.isBefore(cleanup) && nextCleanup.compareAndSet(cleanup, now.plusSeconds(60))) {
+            counters.entrySet().removeIf(entry -> !now.isBefore(entry.getValue().expiresAt()));
+        }
         WindowCounter counter = counters.compute(key, (ignored, existing) -> {
             if (existing == null || !now.isBefore(existing.expiresAt())) {
                 return new WindowCounter(1, now.plus(window));

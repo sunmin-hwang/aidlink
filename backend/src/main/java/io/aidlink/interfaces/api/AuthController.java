@@ -1,5 +1,6 @@
 package io.aidlink.interfaces.api;
 
+import io.aidlink.security.LoginAttemptLimiter;
 import io.aidlink.user.application.UserAccountOperations;
 import io.aidlink.user.application.SignupVerificationService;
 import org.springframework.beans.factory.ObjectProvider;
@@ -10,6 +11,8 @@ import org.springframework.web.server.ResponseStatusException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
+import org.springframework.http.CacheControl;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.HttpStatus;
 import org.springframework.beans.factory.annotation.Value;
@@ -37,6 +40,7 @@ public class AuthController {
 
     private final UserAccountOperations accounts;
     private final AuthenticationManager authenticationManager;
+    private final LoginAttemptLimiter loginAttempts;
     private final boolean registrationEnabled;
     private final ObjectProvider<SignupVerificationService> signup;
     private final SecurityContextRepository securityContextRepository =
@@ -45,11 +49,13 @@ public class AuthController {
     public AuthController(
             UserAccountOperations accounts,
             AuthenticationManager authenticationManager,
+            LoginAttemptLimiter loginAttempts,
             @Value("${aidlink.security.registration-enabled:true}") boolean registrationEnabled,
             ObjectProvider<SignupVerificationService> signup
     ) {
         this.accounts = accounts;
         this.authenticationManager = authenticationManager;
+        this.loginAttempts = loginAttempts;
         this.registrationEnabled = registrationEnabled;
         this.signup = signup;
     }
@@ -88,21 +94,27 @@ public class AuthController {
     }
 
     @PostMapping("/login")
-    public Map<String, Object> login(
+    public ResponseEntity<Map<String, Object>> login(
             @Valid @RequestBody LoginRequest request,
             HttpServletRequest httpRequest,
             HttpServletResponse httpResponse
     ) {
+        if (!loginAttempts.tryAcquire(httpRequest.getRemoteAddr(), request.email())) {
+            return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+                    .header(HttpHeaders.RETRY_AFTER, "60")
+                    .cacheControl(CacheControl.noStore())
+                    .body(Map.of("message", "로그인 요청이 너무 많습니다. 1분 뒤에 다시 시도해 주세요."));
+        }
         Authentication authentication = authenticationManager.authenticate(
                 UsernamePasswordAuthenticationToken.unauthenticated(
                         request.email(), request.password()));
         var context = new SecurityContextImpl(authentication);
         SecurityContextHolder.getContextHolderStrategy().setContext(context);
         securityContextRepository.saveContext(context, httpRequest, httpResponse);
-        return Map.of(
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(Map.of(
                 "email", authentication.getName(),
                 "roles", roles(authentication)
-        );
+        ));
     }
 
     @GetMapping("/me")
