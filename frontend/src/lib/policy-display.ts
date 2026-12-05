@@ -241,7 +241,7 @@ function unstructuredApplicationPeriod(policy: ApplicationPeriodInput): string {
 }
 
 export function applicationPeriodNotice(policy: ApplicationPeriodInput): string | null {
-  if (policy.applicationPeriod?.reviewRequired) return "최신 일정은 공식 원문을 확인해 주세요.";
+  if (policy.lifecycleStatus === "EXPIRED") return "다음 모집 일정은 제공기관 안내를 확인해 주세요.";
   if ((policy.applicationStart && !formatPolicyDate(policy.applicationStart))
       || (policy.applicationEnd && !formatPolicyDate(policy.applicationEnd))
       || (policy.applicationStart && policy.applicationEnd && policy.applicationStart > policy.applicationEnd)) {
@@ -256,6 +256,7 @@ export function applicationPeriodNotice(policy: ApplicationPeriodInput): string 
 
 export function applicationPeriod(policy: ApplicationPeriodInput): string {
   const period = policy.applicationPeriod;
+  const closed = policy.lifecycleStatus === "EXPIRED";
   const startDate = formatPolicyDate(policy.applicationStart);
   const endDate = formatPolicyDate(policy.applicationEnd);
   const start = startDate && `${startDate}${period?.startTime ? ` ${period.startTime.slice(0, 5)}` : ""}`;
@@ -263,15 +264,16 @@ export function applicationPeriod(policy: ApplicationPeriodInput): string {
 
   if ((policy.applicationStart && !start) || (policy.applicationEnd && !end)
       || (policy.applicationStart && policy.applicationEnd && policy.applicationStart > policy.applicationEnd)) {
-    return "신청기간 확인 필요";
+    return closed ? "신청 종료" : "신청기간 확인 필요";
   }
   if (!start && !end) {
+    if (closed) return "신청 종료";
     if (period?.kind === "YEAR_ROUND"
         || (!period && YEAR_ROUND_DEADLINES.has(applicationDeadlineText(policy).replace(/\s/g, "")))) return "상시 신청";
     return unstructuredApplicationPeriod(policy);
   }
   const range = !start ? `${end}까지` : !end ? `${start}부터 · 종료일 확인 필요` : `${start} ~ ${end}`;
-  return `${policy.lifecycleStatus === "EXPIRED" ? "신청 종료 · " : ""}${range}${period?.reviewRequired ? " · 공식 안내 재확인 필요" : ""}`;
+  return closed ? `신청 종료 · ${range}` : range;
 }
 
 export function applicationMethodDescription(value: string): string {

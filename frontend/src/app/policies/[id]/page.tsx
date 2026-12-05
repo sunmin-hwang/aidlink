@@ -15,6 +15,7 @@ import { BookmarkButton } from "../../../components/BookmarkButton";
 import { ApplicationPeriodDisplay } from "../../../components/ApplicationPeriodDisplay";
 import { policyLinks } from "../../../lib/policy-links";
 import { fetchPolicy } from "../../../lib/load-policy";
+import { firstSearchValue, policySearchReturnHref, type PolicySearchParams } from "../../../lib/policy-search-links";
 
 export const dynamic = "force-dynamic";
 
@@ -34,8 +35,8 @@ function RuleTree({ node }: { node: RuleNode }) {
   if (node.children) {
     const type = node.type === "OR" ? "아래 조건 중 하나" : "아래 조건 모두";
     return (
-      <div className="rule-group">
-        <strong>{type}</strong>
+      <div className="rule-group" role="group" aria-label={type}>
+        <strong aria-hidden="true">{type}</strong>
         <div className="rule-children">
           {node.children.map((child, index) => <RuleTree node={child} key={index} />)}
         </div>
@@ -104,14 +105,18 @@ function ApplicationDetailValue({ value, label }: { value: string; label: string
   );
 }
 
-export default async function PolicyDetailPage({ params }: { params: Params }) {
-  const policy = await loadPolicy((await params).id);
+export default async function PolicyDetailPage({ params, searchParams }: {
+  params: Params; searchParams: Promise<PolicySearchParams>;
+}) {
+  const [{ id }, query] = await Promise.all([params, searchParams]);
+  const policy = await loadPolicy(id);
   if (!policy) notFound();
   const links = policyLinks(policy.applicationUrl, policy.sourceUrl);
+  const searchHref = policySearchReturnHref(firstSearchValue(query.from));
 
   return (
     <main className="page-shell shell policy-detail-page">
-      <Link className="back-link" href="/policies">← 정책 목록</Link>
+      <Link className="back-link" href={searchHref}>← {searchHref === "/policies" ? "정책 목록" : "검색 결과"}</Link>
       <article className="policy-hero">
         <div className="policy-detail-topline">
           <div className="catalog-meta"><span>{policy.category}</span><span>{regionLabel(policy.regionCode)}</span></div>
@@ -124,11 +129,11 @@ export default async function PolicyDetailPage({ params }: { params: Params }) {
       <section aria-label="정책 핵심 요약" className="policy-overview-grid">
         <article>
           <span className="overview-label">지원 대상</span>
-          <strong>{summarizePolicyText(policy.targetDescription, 48)}</strong>
+          <strong>{summarizePolicyText(policy.targetDescription, 48) || "제공기관 확인"}</strong>
         </article>
         <article>
           <span className="overview-label">지원 혜택</span>
-          <strong>{summarizePolicyText(policy.supportContent, 48)}</strong>
+          <strong>{summarizePolicyText(policy.supportContent, 48) || "제공기관 확인"}</strong>
         </article>
         <article>
           <span className="overview-label">신청 기간</span>
@@ -186,13 +191,13 @@ export default async function PolicyDetailPage({ params }: { params: Params }) {
             )}
           </div>
           {!links.source && <p className="empty-rule">
-            원문 링크를 확인할 수 없습니다. 제공기관에 문의하거나 <a href="https://plus.gov.kr/" target="_blank" rel="noreferrer">정부24</a>에서 검색해 주세요.
+            공식 원문 링크를 확인하지 못했습니다. {policy.provider || "제공기관"} 안내 또는 <a href="https://plus.gov.kr/" target="_blank" rel="noreferrer">정부24 혜택 검색</a>에서 정책명을 확인해 주세요.
           </p>}
         </section>
 
         <aside className="detail-card rule-card">
           <h2 id="policy-comparison" tabIndex={-1}>내 조건과 비교할 항목</h2>
-          {policy.rule ? <RuleTree node={policy.rule} /> : <div className="empty-rule">자격조건은 공식 안내에서 확인해 주세요.</div>}
+          {policy.rule ? <RuleTree node={policy.rule} /> : <p className="empty-rule">비교에 필요한 조건 정보가 부족합니다. 지원 대상과 신청 안내를 확인해 주세요.</p>}
           <Link className="text-link" href="/analysis">내 조건으로 전체 정책 분석 →</Link>
         </aside>
       </div>

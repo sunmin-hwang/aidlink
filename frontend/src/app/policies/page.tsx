@@ -13,7 +13,7 @@ import { paginationItems } from "../../lib/pagination";
 import { PolicySummaryCard } from "../../components/PolicySummaryCard";
 import { FeedbackState } from "../../components/FeedbackState";
 import { fetchPolicyCategories } from "../../lib/policy-categories";
-import { POLICY_FILTER_NAMES as FILTER_NAMES, firstSearchValue as first, policiesHref } from "../../lib/policy-search-links";
+import { POLICY_FILTER_NAMES as FILTER_NAMES, firstSearchValue as first, parsePolicyPage, policiesHref, policyDetailHref } from "../../lib/policy-search-links";
 
 export const dynamic = "force-dynamic";
 
@@ -39,7 +39,7 @@ async function loadPolicies(params: Record<string, string | string[] | undefined
       const value = first(params[name]);
       if (value) query.set(name, value);
     });
-    query.set("page", String(parseRequestedPage(first(params.page)) - 1));
+    query.set("page", String(parsePolicyPage(first(params.page)) - 1));
     query.set("size", "10");
     const response = await fetch(`${serverApiBaseUrl}/api/v1/policies/search?${query}`, { cache: "no-store", signal: AbortSignal.timeout(8000) });
     return response.ok
@@ -50,25 +50,20 @@ async function loadPolicies(params: Record<string, string | string[] | undefined
   }
 }
 
-function parseRequestedPage(value: string): number {
-  if (!/^\d+$/.test(value)) return 1;
-  const parsed = Number.parseInt(value, 10);
-  return Number.isSafeInteger(parsed) && parsed >= 1 ? parsed : 1;
-}
-
 function selectedSort(value: string): string {
   return SORT_OPTIONS.some((option) => option.value === value) ? value : "";
 }
 
 export default async function PoliciesPage({ searchParams }: { searchParams: SearchParams }) {
   const params = await searchParams;
-  const requestedPage = parseRequestedPage(first(params.page));
+  const requestedPage = parsePolicyPage(first(params.page));
   const [{ result, failed }, categories] = await Promise.all([loadPolicies(params), fetchPolicyCategories(serverApiBaseUrl)]);
   const normalizedPage = result && result.totalPages > 0 ? result.page + 1 : 1;
   if (!failed && result && first(params.page) && requestedPage !== normalizedPage) {
     redirect(policiesHref(params, normalizedPage));
   }
   const policies = result?.content ?? [];
+  const searchHref = policiesHref(params, normalizedPage);
   const category = first(params.category);
   const region = first(params.region);
   const advancedNames = ["provider", "age", "employment", "householdType"] as const;
@@ -178,7 +173,7 @@ export default async function PoliciesPage({ searchParams }: { searchParams: Sea
         </FeedbackState>
       ) : (
         <div className="catalog-grid">
-          {policies.map((policy) => <PolicySummaryCard policy={policy} key={policy.id} />)}
+          {policies.map((policy) => <PolicySummaryCard policy={policy} key={policy.id} detailHref={policyDetailHref(policy.id, searchHref)} />)}
         </div>
       )}
 

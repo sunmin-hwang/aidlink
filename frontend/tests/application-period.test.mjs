@@ -67,7 +67,16 @@ test("verified extension shows effective dates, known time and expiry without us
   const policy = { applicationStart: "2026-10-07", applicationEnd: "2026-10-20", lifecycleStatus: "EXPIRED",
     applicationPeriod: { kind: "FIXED", sourceText: "2026.10.07~2026.10.15", startTime: "10:00:00", endTime: null, origin: "PROVIDER_REVIEW", verifiedAt: "2026-11-23T00:00:00Z", verifiedSourceUrl: "https://provider.or.kr/period", reviewRequired: false } };
   assert.equal(applicationPeriod(policy), "신청 종료 · 2026. 10. 7. 10:00 ~ 2026. 10. 20.");
-  assert.equal(applicationPeriod({ ...policy, applicationPeriod: { ...policy.applicationPeriod, reviewRequired: true } }), "신청 종료 · 2026. 10. 7. 10:00 ~ 2026. 10. 20. · 공식 안내 재확인 필요");
+  assert.equal(applicationPeriod({ ...policy, applicationPeriod: { ...policy.applicationPeriod, reviewRequired: true } }), "신청 종료 · 2026. 10. 7. 10:00 ~ 2026. 10. 20.");
+  assert.match(applicationPeriodNotice(policy), /다음 모집 일정/);
+});
+
+test("public period labels preserve source intake guidance and confirmed closure", () => {
+  const policy = { ...withoutDates(), lifecycleStatus: "ACTIVE",
+    applicationPeriod: { kind: "YEAR_ROUND", sourceText: "상시신청", reviewRequired: true } };
+  assert.equal(applicationPeriod(policy), "상시 신청");
+  assert.equal(applicationPeriodNotice(policy), null);
+  assert.equal(applicationPeriod({ ...policy, lifecycleStatus: "EXPIRED" }), "신청 종료");
 });
 
 test("application instructions do not repeat the stale API deadline as current instructions", () => {
