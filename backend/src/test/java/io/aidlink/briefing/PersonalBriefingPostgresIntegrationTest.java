@@ -116,7 +116,8 @@ class PersonalBriefingPostgresIntegrationTest {
 
     @Test void failureIsRecordedAndNextAttemptCanSucceed() {
         service.setAccess(ownerId,true,"admin");
-        doThrow(new IllegalStateException("private failure detail")).doCallRealMethod().when(generator).generate(any(),any());
+        doThrow(new IllegalStateException("private failure detail")).doCallRealMethod()
+                .when(generator).generate(any(), any(), any(WeeklyBriefingCandidates.Selection.class));
         var failed=service.create(OWNER);
         assertThat(failed.status()).isEqualTo("FAILED");
         assertThat(failed.content()).isNull();
