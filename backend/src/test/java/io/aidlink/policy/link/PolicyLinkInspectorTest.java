@@ -66,6 +66,15 @@ class PolicyLinkInspectorTest {
         assertThat(classify(503, "<p>시스템 점검</p>" )).isEqualTo(MAINTENANCE);
     }
 
+    @Test void educationBookingGuideRequiresSpecificHeadingAndTarget() {
+        String name = "고령운전자 교통안전교육 서비스 제공";
+        String url = "https://agency.or.kr/booking";
+        assertThat(PolicyLinkInspector.classify(url, 200, Jsoup.parse("<main><h3>고령운전자 교통안전교육 예약 이용안내</h3>"
+                + "<p>교통안전교육 대상자</p><h4>예약 안내</h4></main>"), name).status()).isEqualTo(CONTENT_MATCH);
+        assertThat(PolicyLinkInspector.classify(url, 200, Jsoup.parse("<nav><h3>고령운전자 교통안전교육</h3></nav>"
+                + "<main><h3>전체 교육 예약</h3><p>교육 대상자·예약 안내</p></main>"), name).status()).isEqualTo(OTHER_PAGE);
+    }
+
     @Test void namedVoucherGuideRequiresBothPurchaseLimitAndSalesLocation() {
         String name = "지역사랑상품권(서산사랑상품권)";
         assertThat(PolicyLinkInspector.classify("https://agency.or.kr/detail", 200,
