@@ -81,6 +81,10 @@
  .briefing-conditions { padding:16px; }
 }
 
+@media (max-width: 500px) {
+  .briefing-weekdays { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+
 .briefing-trial-note { color:#4c6473; font-size:.85rem; line-height:1.8; margin:18px 0 0; }
 .briefing-trial-complete { margin-top:22px; padding:18px; background:#e5f3ed; color:#28624e; line-height:1.8; }
 .briefing-trial-complete h3 { margin:0 0 10px; font-size:1rem; }

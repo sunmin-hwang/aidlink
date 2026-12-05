@@ -2135,8 +2135,10 @@ select:focus {
     white-space: nowrap;
   }
 
-  .auth-controls .admin-link {
-    display: none;
+  .mobile-auth-controls .auth-controls .admin-link {
+    display: flex;
+    grid-column: 1 / -1;
+    justify-content: flex-start;
   }
 
   .phase {
@@ -2885,6 +2887,30 @@ select:focus {
   .auth-card .auth-code-input { font-size: 1.35rem; letter-spacing: .24em; }
   .auth-card .auth-confirm { min-width: 58px; }
 }
+@media (max-width: 620px) {
+  .admin-page :is(.admin-layout, .lifecycle-admin-layout) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .admin-page :is(.review-list, .admin-workbench, .lifecycle-policy-list, .deletion-impact-panel) {
+    padding: 16px;
+    overflow-wrap: anywhere;
+  }
+
+  .admin-page :is(.admin-heading, .impact-heading) {
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+
+  .admin-page .admin-pagination > div {
+    flex-wrap: wrap;
+  }
+
+  .admin-page :is(.admin-pagination, .admin-actions, .lifecycle-toolbar) button {
+    min-height: 44px;
+  }
+}
+
 /* Account recovery shares the login card and retains space on narrow screens. */
 .account-outcome-title {
   word-break: keep-all;

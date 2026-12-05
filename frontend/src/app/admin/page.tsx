@@ -250,17 +250,15 @@ export default function AdminPage() {
   }
 
   return (
-    <main className="page-shell shell">
+    <main className="page-shell shell admin-page">
       <header className="page-heading">
-        <span className="eyebrow">HUMAN-IN-THE-LOOP</span>
         <h1>정책 운영 관리</h1>
-        <p>Rule 검수와 보관 정책 복구, 삭제 전 참조 영향을 한 화면에서 안전하게 확인합니다.</p>
       </header>
-      {error && <p className="error-banner">{error}</p>}
+      {error && <p className="error-banner" role="alert">{error}</p>}
 
       <section className="admin-section" aria-labelledby="rule-review-title">
         <div className="admin-section-heading">
-          <div><span>01 — RULE REVIEW</span><h2 id="rule-review-title">정책 검수 Queue</h2></div>
+          <h2 id="rule-review-title">정책 검수 대기열</h2>
           <p>자동 검증에서 위험 신호가 발견된 정책만 확인합니다.</p>
         </div>
         <div className="admin-layout">
@@ -275,7 +273,7 @@ export default function AdminPage() {
               </button>
             ))}
             {reviewPage && reviewPage.totalPages > 1 && (
-              <nav className="admin-pagination review-pagination" aria-label="정책 검수 Queue 페이지">
+              <nav className="admin-pagination review-pagination" aria-label="정책 검수 대기열 페이지">
                 <button disabled={reviewPage.first || reviewLoading} type="button" onClick={() => setReviewPageNumber(reviewPage.page - 1)}>이전</button>
                 <div>
                   {paginationItems(reviewPage.page + 1, reviewPage.totalPages).map((item) => typeof item === "number" ? (
@@ -316,7 +314,7 @@ export default function AdminPage() {
       <AdminPolicyPeriods />
       <section className="admin-section lifecycle-admin-section" aria-labelledby="lifecycle-title">
         <div className="admin-section-heading">
-          <div><span>02 — LIFECYCLE</span><h2 id="lifecycle-title">보관 정책과 삭제 영향</h2></div>
+          <h2 id="lifecycle-title">보관 정책과 삭제 영향</h2>
           <p>복구는 즉시 반영되지만 영구 삭제는 제공하지 않습니다. dry-run 결과만 확인할 수 있습니다.</p>
         </div>
 
