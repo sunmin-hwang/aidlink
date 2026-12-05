@@ -1,0 +1,54 @@
+[
+  {
+    "id": 975,
+    "external_id": "GOV24:306000000222",
+    "url": "https://www.jungnang.go.kr/portal/main/contents.do?menuNo=200397",
+    "conditions": "중랑구 구민 정보화교육이며 30세 이상 중랑구민 및 중랑구 관내 사업자·재직자를 안내한다.",
+    "procedure_observed": "중랑구 홈페이지에서 과정별 인터넷 신청을 진행한다. 기초과정은 별도 안내를 확인한다.",
+    "period": "정규 접수는 매월 25일경 3~4일이며 월별로 변동한다. 추가 접수는 발표일 13시부터 선착순이다."
+  },
+  {
+    "id": 984,
+    "external_id": "GOV24:306000000239",
+    "url": "https://www.jungnang.go.kr/portal/main/contents.do?menuNo=201500",
+    "conditions": "중랑구 거주 12개월 이상이 기준이며 출생아 등의 요건을 구청 안내로 확인한다.",
+    "procedure_observed": "출생신고 시 동주민센터 행복출산 통합 신청 또는 조건에 따라 구 홈페이지에서 온라인 신청한다.",
+    "period": "출생 후 6개월 이내 신청한다. 거주기간 미충족 시 충족일부터 6개월 이내이며 가구별 기산일 확인이 필요하다."
+  },
+  {
+    "id": 7574,
+    "external_id": "GOV24:629000000197",
+    "url": "https://www.xn--hc0by27bu6atul3dc6t.kr/main/housework",
+    "conditions": "신청일 현재 공고가 지정한 자치구에 3개월 이상 거주하고 의료기관에서 임신을 확인받은 임신부를 지원한다.",
+    "procedure_observed": "광주아이키움 신청 후 선정 심사를 거쳐 서비스를 이용하고, 비용은 관련 서류와 함께 일괄 청구한다.",
+    "period": "2026 하반기 신규 접수는 7월 28일 14시~9월 30일이다. 12월 15일은 선정자의 비용 청구 마감이다.",
+    "period_review_required_reason": "2026 하반기 신규 모집은 마감되었으며 12월 15일은 선정자 비용 청구 기한이다."
+  },
+  {
+    "id": 7688,
+    "external_id": "GOV24:631000000125",
+    "url": "https://www.ulsan.go.kr/s/house/contents.do?mId=001001002000000000",
+    "conditions": "울산 소재 공공임대주택 거주, 신청일 기준 혼인 10년 이내, 부부 중 연소자 19~45세를 모두 확인한다. 주거급여 및 울주군 유사 사업 중복은 제외한다.",
+    "procedure_observed": "울산 주거지원의 신혼부부 전용 시스템에서 신청하며 배우자 동의가 필요하다.",
+    "period": "별도 신청방법 안내가 2022년 1월 1일부터 수시 접수로 표기한다. 개인 자격과 실제 처리 결과는 별도 확인한다.",
+    "corroborating_url": "https://ulsan.go.kr/s/house/contents.ulsan?mId=001001003000000000"
+  },
+  {
+    "id": 7752,
+    "external_id": "GOV24:641000000138",
+    "url": "https://apply.jobaba.net/special/gibon/main.do",
+    "conditions": "공식 접수처 안내에 따라 경기도의 24세 청년으로 계속 3년 또는 합산 10년 이상 거주를 대조한다. 분기별 지자체 공고의 제외 지역과 대상 생년월일을 확인한다.",
+    "procedure_observed": "잡아바의 청년기본소득 정책별 신청 화면에서 분기별 접수로 이동한다.",
+    "period": "분기별 사업이다. 2026년 4분기 지자체 공고 신청기간은 11월 2일~12월 1일로 이 회차는 종료됐다.",
+    "corroborating_url": "https://www.suwon.go.kr/web/board/BD_board.view.do?bbsCd=1043&seq=20261102112041848"
+  },
+  {
+    "id": 7753,
+    "external_id": "GOV24:641000000139",
+    "url": "https://www.gg.go.kr/contents/contents.do?ciIdx=987119&menuId=266082",
+    "conditions": "신청일 현재 주민등록상 경기도 거주 6~18세 어린이·청소년의 수도권 대중교통 이용을 지원한다. 대리 신청 가능 여부와 중복·제외 사항도 도 안내를 확인한다.",
+    "procedure_observed": "경기도 공식 안내의 정책별 어린이·청소년 교통비 포털을 통해 회원가입과 이용 정보를 등록한다.",
+    "period": "분기별 이용 내역을 기준으로 환급한다. 개별 등록 상태와 적용 분기를 접수처에서 확인한다.",
+    "corroborating_url": "https://www.gbuspb.kr/childUserMain.do"
+  }
+]
