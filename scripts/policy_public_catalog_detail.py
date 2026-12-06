@@ -4,6 +4,7 @@ import argparse
 import csv
 import json
 import re
+import shutil
 import time
 from collections import Counter
 from pathlib import Path
@@ -123,6 +124,13 @@ def verify(receipt, policy, source="gangnam"):
     }
 
 
+def retryable_receipt(receipt):
+    error = receipt.get("error", "").casefold()
+    return receipt.get("http_status") is None and any(
+        phrase in error for phrase in ("timed out", "connection reset", "temporarily unavailable", "nameresolutionerror")
+    )
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("api_comparison", type=Path)
@@ -133,9 +141,13 @@ def main():
     parser.add_argument("--source", choices=SOURCES, default="gangnam")
     parser.add_argument("--refresh-receipts", action="store_true",
                         help="recheck saved response bodies without making any new requests")
+    parser.add_argument("--retry-unanswered", action="store_true",
+                        help="retry saved transport failures while preserving their original receipts")
     args = parser.parse_args()
     if args.limit < 1:
         parser.error("a positive limit is required")
+    if args.refresh_receipts and args.retry_unanswered:
+        parser.error("receipt-only refresh makes no requests")
     with args.api_comparison.open(encoding="utf-8-sig", newline="") as stream:
         policies = {row["external_id"]: row for row in csv.DictReader(stream)}
     args.receipts.mkdir(parents=True, exist_ok=True)
@@ -152,18 +164,24 @@ def main():
         verified_path = args.verified / name
         if verified_path.exists() and not args.refresh_receipts:
             continue
-        if path.exists():
-            receipt = json.loads(path.read_text(encoding="utf8"))
-        elif args.refresh_receipts:
+        receipt = json.loads(path.read_text(encoding="utf8")) if path.exists() else None
+        retry = args.retry_unanswered and receipt and retryable_receipt(receipt)
+        if args.refresh_receipts and receipt is None:
             continue
-        elif counts["new_requests"] < args.limit:
+        if receipt is None or retry:
+            if counts["new_requests"] >= args.limit:
+                break
             time.sleep(max(0, last_request + 2 - time.monotonic()))
             last_request = time.monotonic()
+            if retry:
+                history = args.receipts / "transport-failures"
+                history.mkdir(exist_ok=True)
+                recorded_at = re.sub(r"[^0-9]", "", receipt["checked_at"])
+                shutil.copy2(path, history / f"{path.stem}-{recorded_at}.json")
+                counts["retries"] += 1
             receipt = fetcher.fetch(address(external, args.source))
             counts["new_requests"] += 1
             write_json(path, {**receipt, "external_id": external, "provider": policy["provider"], "name": policy["name"]})
-        else:
-            break
         outcome = verify(receipt, policy, args.source)
         counts["http_200"] += receipt.get("http_status") == 200
         counts["matched"] += bool(outcome)

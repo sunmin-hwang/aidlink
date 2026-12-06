@@ -1,6 +1,6 @@
 import unittest
 
-from policy_public_catalog_detail import address, verify
+from policy_public_catalog_detail import address, retryable_receipt, verify
 
 
 class GangnamDetailTest(unittest.TestCase):
@@ -25,6 +25,11 @@ class GangnamDetailTest(unittest.TestCase):
 
 
 class IncheonDetailTest(unittest.TestCase):
+    def test_transport_retry_preserves_explicit_denials_and_server_pauses(self):
+        self.assertTrue(retryable_receipt({"error": "Connection timed out"}))
+        self.assertFalse(retryable_receipt({"http_status": 429, "error": "Temporarily unavailable"}))
+        self.assertFalse(retryable_receipt({"error": "robots.txt disallows the application path"}))
+
     def test_requires_a_matching_service_reference_in_the_body(self):
         external = "GOV24:401000000113"
         policy = {"external_id": external, "name": "출생축하금 지원", "provider": "경기도 시흥시"}
