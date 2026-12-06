@@ -29,6 +29,7 @@ public class AutomaticRuleValidator {
     );
     private static final Set<ConditionField> NUMERIC_FIELDS = Set.of(
             ConditionField.AGE,
+            ConditionField.BIRTH_YEAR,
             ConditionField.PERSONAL_INCOME,
             ConditionField.HOUSEHOLD_INCOME,
             ConditionField.MEDIAN_INCOME_RATIO,

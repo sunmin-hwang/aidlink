@@ -46,6 +46,24 @@ class RuleEngineTest {
         assertThat(result.status()).isEqualTo(expected);
     }
 
+    @ParameterizedTest
+    @CsvSource({
+            "1985-12-31, FAIL",
+            "1986-01-01, PASS",
+            "2007-12-31, PASS",
+            "2008-01-01, FAIL",
+            ", UNKNOWN"
+    })
+    void evaluatesOfficialBirthYearsIndependentlyOfBirthday(LocalDate birthDate, EvaluationStatus expected) {
+        ConditionRule rule = ConditionRule.of(
+                ConditionField.BIRTH_YEAR, Operator.BETWEEN, "1986년~2007년 출생", "1986", "2007"
+        );
+        UserProfile beneficiary = profile(birthDate, null, null, null, null);
+
+        assertThat(ruleEngine.evaluate(rule, beneficiary, EVALUATION_DATE).status()).isEqualTo(expected);
+        assertThat(ruleEngine.evaluate(rule, beneficiary, EVALUATION_DATE.plusMonths(5)).status()).isEqualTo(expected);
+    }
+
     @Test
     void missingValueIsUnknownInsteadOfFail() {
         ConditionRule rule = ConditionRule.of(

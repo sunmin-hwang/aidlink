@@ -29,6 +29,8 @@ public class OpenAiStructuredPolicyRuleParser implements PolicyRuleParser {
             You extract eligibility conditions from official Korean public-policy text.
             Return only the requested structured output. Never decide whether a person is eligible.
             Preserve AND/OR relationships and numeric units. Do not invent a condition absent from the source.
+            Use BIRTH_YEAR only for explicit whole calendar birth years; use AGE for age-based criteria.
+            Keep an exact birth-date range or an ambiguous reference date as MANUAL_REVIEW.
             If a condition requires agency discretion or cannot be represented, emit MANUAL_REVIEW with REQUIRED,
             an empty expectedValues array, and explain it in both description and ambiguities.
             Copy the exact supporting phrase into sourceText for every CONDITION node.
@@ -48,6 +50,11 @@ public class OpenAiStructuredPolicyRuleParser implements PolicyRuleParser {
         this.properties = properties;
         this.objectMapper = objectMapper;
         this.schema = loadSchema(objectMapper);
+    }
+
+    @Override
+    public String cacheNamespace() {
+        return properties.getModel() + ":public-evidence-v2";
     }
 
     @Override

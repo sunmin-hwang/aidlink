@@ -36,6 +36,8 @@ public class GeminiPolicyRuleParser implements PolicyRuleParser {
             Only use a groundable condition from the supplied target and selection text.
             Copy the exact supporting phrase into sourceText for every CONDITION.
             Preserve AND/OR groups, exceptions, units and numeric boundaries.
+            Use BIRTH_YEAR only for explicit whole calendar birth years; apply AGE to age-based criteria.
+            Keep an exact birth-date range or an ambiguous reference date as MANUAL_REVIEW.
             When the evidence is incomplete, ambiguous or cannot be represented,
             record the uncertainty and use MANUAL_REVIEW with REQUIRED and no values.
             Never infer current enrollment, final eligibility, or conditions from a URL.
@@ -67,7 +69,7 @@ public class GeminiPolicyRuleParser implements PolicyRuleParser {
 
     @Override
     public String cacheNamespace() {
-        return model + ":public-evidence-v1";
+        return model + ":public-evidence-v2";
     }
 
     @Override

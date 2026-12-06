@@ -35,7 +35,7 @@
         "field": {
           "type": "string",
           "enum": [
-            "AGE", "REGION", "PERSONAL_INCOME", "HOUSEHOLD_INCOME",
+            "AGE", "BIRTH_YEAR", "REGION", "PERSONAL_INCOME", "HOUSEHOLD_INCOME",
             "MEDIAN_INCOME_RATIO", "EMPLOYMENT", "WEEKLY_WORK_HOURS",
             "STUDENT_STATUS", "HOUSEHOLD_SIZE", "HOUSEHOLD_TYPE",
             "HOUSING_TYPE", "HOME_OWNERSHIP", "ASSET", "MARITAL_STATUS",
