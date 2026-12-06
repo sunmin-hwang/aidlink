@@ -1,0 +1,22 @@
+import unittest
+
+from policy_bokjiro_detail import detail_fields
+
+
+class BokjiroDetailTest(unittest.TestCase):
+    def test_shared_district_uses_official_phone_area_code(self):
+        page = """<main>
+        <h1>저소득 주민 건강보험료 지원</h1><p>지자체</p><p>고성군</p>
+        <p>지원주기</p><p>월</p><p>지원대상</p><p>관내 저소득 주민</p>
+        <p>서비스 내용</p><p>건강보험료 지원</p><p>신청방법</p><p>관할 읍면 신청</p>
+        <p>전화문의</p><p>고성군청 복지과</p><p>033-680-1000</p>
+        <p>근거법령</p><p>최종 수정일(반영일)</p><p>2026-08-12</p>
+        </main>""".encode()
+        title = "저소득 주민 건강보험료 지원"
+        match = detail_fields(page, title, "강원특별자치도 고성군", "고성군", district_shared=True)
+        self.assertEqual(match["issuer"], "고성군청 복지과")
+        self.assertEqual(match["procedure"], "관할 읍면 신청")
+        self.assertEqual(match["payment_cycle"], "월")
+        self.assertEqual(match["last_modified"], "2026-08-12")
+        self.assertIsNone(detail_fields(page, title, "경상남도 고성군", "고성군", district_shared=True))
+        self.assertIsNone(detail_fields(page, "다른 정책", "강원특별자치도 고성군", "고성군", district_shared=True))
