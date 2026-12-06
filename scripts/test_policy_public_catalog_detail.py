@@ -1,9 +1,15 @@
 import unittest
 
-from policy_public_catalog_detail import address, retryable_receipt, verify
+from policy_public_catalog_detail import address, catalog_error_digest, retryable_receipt, verify
 
 
 class GangnamDetailTest(unittest.TestCase):
+    def test_catalog_error_signature_ignores_normal_detail_and_non_200_responses(self):
+        error = {"http_status": 200, "text": "복지 상세\nERROR\n잘못된 주소", "sha256": "digest"}
+        self.assertEqual(catalog_error_digest(error), "digest")
+        self.assertIsNone(catalog_error_digest({**error, "text": "지원대상\n신청 중 ERROR 표시 문의"}))
+        self.assertIsNone(catalog_error_digest({**error, "http_status": 429}))
+
     def test_former_ministry_name_requires_matching_upstream_identity_and_body(self):
         external = "GOV24:138300000054"
         title = "고립·은둔 청소년 원스톱 패키지 지원"

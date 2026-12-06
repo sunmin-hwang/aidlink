@@ -17,6 +17,7 @@ from policy_source_batch import Fetcher, write_json
 
 SOURCES = {"gangnam": "강남구 공개 복지 상세", "incheon": "인천시 보조금24 공개 상세"}
 MINISTRY_RENAME_SOURCE = "https://www.mogef.go.kr/nw/enw/nw_enw_s001d.do?bbtSn=712949&mid=mda700"
+MAX_IDENTICAL_ERROR_PAGES = 6
 
 
 def address(external_id, source="gangnam"):
@@ -153,6 +154,12 @@ def retryable_receipt(receipt):
     )
 
 
+def catalog_error_digest(receipt):
+    if receipt.get("http_status") == 200 and "ERROR" in receipt.get("text", "").splitlines():
+        return receipt.get("sha256")
+    return None
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("api_comparison", type=Path)
@@ -177,6 +184,8 @@ def main():
     fetcher = Fetcher()
     counts = Counter()
     last_request = 0.0
+    previous_error = None
+    consecutive_errors = 0
     for external in dict.fromkeys(args.queue.read_text(encoding="utf-8-sig").splitlines()):
         if external not in policies:
             continue
@@ -190,7 +199,8 @@ def main():
         retry = args.retry_unanswered and receipt and retryable_receipt(receipt)
         if args.refresh_receipts and receipt is None:
             continue
-        if receipt is None or retry:
+        requested = receipt is None or retry
+        if requested:
             if counts["new_requests"] >= args.limit:
                 break
             time.sleep(max(0, last_request + 2 - time.monotonic()))
@@ -218,6 +228,13 @@ def main():
         print(external, receipt.get("http_status"), bool(outcome), receipt.get("error", ""), flush=True)
         if not args.refresh_receipts and (receipt.get("http_status") in {403, 429, 503} or not receipt.get("http_status")):
             break
+        if requested:
+            error = catalog_error_digest(receipt) if not outcome else None
+            consecutive_errors = consecutive_errors + 1 if error and error == previous_error else int(bool(error))
+            previous_error = error
+            if consecutive_errors >= MAX_IDENTICAL_ERROR_PAGES:
+                print("Stopped after different policy IDs returned the same catalog error page.", flush=True)
+                break
     print(dict(counts))
 
 
