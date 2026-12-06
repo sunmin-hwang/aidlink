@@ -39,14 +39,19 @@ def detail_fields(html, policy):
         return {}
     if agency + 1 >= len(parts) or key(parts[agency + 1]) != key(policy["provider"]):
         return {}
+    form = next((i for i in range(procedure + 1, documents) if parts[i] == "신청서"), documents)
     matched = {
         "title": policy["name"], "provider": parts[agency + 1],
         "target": "\n".join(parts[target + 1:selection]),
         "benefit": "\n".join(parts[benefit + 1:application]),
         "period": "\n".join(parts[period + 1:procedure]),
-        "procedure": "\n".join(parts[procedure + 1:documents]),
+        "procedure": "\n".join(parts[procedure + 1:form]),
     }
-    return matched if all(matched.values()) else {}
+    if not all(matched.values()):
+        return {}
+    if form < documents:
+        matched["forms"] = "\n".join(parts[form + 1:documents])
+    return matched
 
 
 def main():
