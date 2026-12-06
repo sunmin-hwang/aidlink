@@ -50,7 +50,9 @@ public class EligibilityService {
                     new RuleEvaluation(EvaluationStatus.UNKNOWN, List.of(unknown), List.of()));
         } else {
             RuleEvaluation evaluation = ruleEngine.evaluate(policy.rule(), profile, evaluationDate);
-            analysis = createAnalysis(policy, nearMissClassifier.classify(evaluation), evaluation);
+            var status = policy.analysisStatus().verifiedForEligibility()
+                    ? nearMissClassifier.classify(evaluation) : EligibilityStatus.UNKNOWN;
+            analysis = createAnalysis(policy, status, evaluation);
         }
         metrics.recordEligibility(
                 analysis.eligibilityStatus(),

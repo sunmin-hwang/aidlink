@@ -8,7 +8,7 @@ export type BriefingReport = BriefingSummary & { pdfFilename?: string; failureMe
   candidateLimitReached: boolean; guidance: string; items: BriefingItem[];
 } };
 
-export const briefingStatusLabel: Record<string, string> = { ELIGIBLE: "조건 충족 가능성", NEAR_MISS: "부족 조건 확인", UNKNOWN: "추가 확인 필요" };
+export const briefingStatusLabel: Record<string, string> = { ELIGIBLE: "조건 충족 가능성", NEAR_MISS: "부족 조건 확인", UNKNOWN: "추가 확인 필요", NOT_ELIGIBLE: "현재 신청 어려움" };
 export const briefingDateLabel = (value: string) => new Date(value).toLocaleString("ko-KR", { timeZone: "Asia/Seoul" });
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export function readBriefingId(search: string): string | null {

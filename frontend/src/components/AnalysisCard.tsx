@@ -17,6 +17,16 @@ export function AnalysisCard({ analysis, open = false }: { analysis: Analysis; o
     && analysis.conditions.length === 1
     && analysis.conditions[0].field === "MANUAL_REVIEW"
     && analysis.conditions[0].description === "구조화된 자격조건이 아직 없습니다.";
+  const awaitingRuleReview = analysis.eligibilityStatus === "UNKNOWN" &&
+    (analysis.analysisStatus === "RAW" || analysis.analysisStatus === "AI_PARSED" ||
+     analysis.analysisStatus === "REVIEW_REQUIRED");
+  const requiresManualCheck = analysis.eligibilityStatus === "UNKNOWN" &&
+    analysis.conditions.some(condition => condition.field === "MANUAL_REVIEW" && condition.status === "UNKNOWN");
+  const guidance = sourceCheckOnly || awaitingRuleReview
+    ? "이 정책의 자격조건은 검증 대기 중입니다. 공식 안내에서 조건을 확인해 주세요."
+    : requiresManualCheck
+      ? "자동으로 확인할 수 없는 조건이 있습니다. 공식 안내나 담당 기관에서 확인해 주세요."
+      : eligibilityGuidance(analysis.eligibilityStatus);
   return (
     <details className="policy-card" open={open}>
       <summary>
@@ -30,7 +40,7 @@ export function AnalysisCard({ analysis, open = false }: { analysis: Analysis; o
         </span>
       </summary>
       <div className="policy-detail">
-        <p className="guidance">{sourceCheckOnly ? "신청 가능 여부를 판단하기 어렵습니다. 공식 안내에서 조건을 확인해 주세요." : eligibilityGuidance(analysis.eligibilityStatus)}</p>
+        <p className="guidance">{guidance}</p>
         {analysis.blockingConditions.length > 0 && (
           <p className="blocking-copy">
             우선 확인할 조건 {analysis.blockingConditions.length}개

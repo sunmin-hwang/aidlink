@@ -37,7 +37,7 @@ public class BriefingGenerator {
                 .filter(p -> p.lifecycleStatus() == PolicyLifecycleStatus.ACTIVE)
                 .filter(p -> !window(p).expired(localNow))
                 .toList();
-        var items = available.stream().map(p -> item(p, profile, localNow.toLocalDate(),weekly.signals().getOrDefault(p.id(),List.of())))
+        var ranked = available.stream().map(p -> item(p, profile, localNow.toLocalDate(),weekly.signals().getOrDefault(p.id(),List.of())))
                 .filter(p -> p.status() != EligibilityStatus.NOT_ELIGIBLE || weekly.signals().getOrDefault(p.policyId(),List.of()).contains("저장한 정책"))
                 .sorted(Comparator.comparingInt((BriefingContent.Item p) -> rank(p.status()))
                         .thenComparingInt(p -> evidenceRank(candidates.get(p.policyId())))
@@ -45,7 +45,13 @@ public class BriefingGenerator {
                         .thenComparing(BriefingContent.Item::applicationEnd, Comparator.nullsLast(Comparator.naturalOrder()))
                         .thenComparing(BriefingContent.Item::name)
                         .thenComparingLong(BriefingContent.Item::policyId))
-                .limit(5).toList();
+                .toList();
+        var items = new ArrayList<>(ranked.stream().limit(5).toList());
+        if (items.size() == 5 && items.getLast().status() == EligibilityStatus.UNKNOWN
+                && !weekly.signals().getOrDefault(items.getLast().policyId(), List.of()).contains("저장한 정책")) {
+            ranked.stream().skip(5).filter(item -> item.status() == EligibilityStatus.NOT_ELIGIBLE).findFirst()
+                    .ifPresent(savedMismatch -> items.set(4, savedMismatch));
+        }
         return new BriefingContent(localNow.toLocalDate(), profile.regionCode(), available.size(),
                 weekly.limited() || unstructured.totalElements() > unstructured.content().size(),
                 "저장한 프로필·저장 정책과 최근 7일 수집 이력 기준으로 선별한 최대 5개 정책입니다. 신규 수집은 제도 신설을 뜻하지 않습니다. 최종 자격과 접수 일정은 공식 기관에서 확인해 주세요.", items);
@@ -53,9 +59,8 @@ public class BriefingGenerator {
 
     private BriefingContent.Item item(Policy p, UserProfile profile, LocalDate date,List<String> signals) {
         var result = eligibility.analyze(p, profile, date);
-        boolean trusted = p.rule() != null && (p.analysisStatus() == PolicyAnalysisStatus.HUMAN_VERIFIED
-                || p.analysisStatus() == PolicyAnalysisStatus.AUTO_VALIDATED);
-        var status = trusted ? result.eligibilityStatus() : EligibilityStatus.UNKNOWN;
+        boolean trusted = p.rule() != null && p.analysisStatus().verifiedForEligibility();
+        var status = result.eligibilityStatus();
         var checks = new ArrayList<String>();
         if (!trusted) checks.add("자격조건의 구조화·검증이 충분하지 않습니다. 공식 대상 조건을 직접 확인해 주세요.");
         eligibility.relevantConditions(p, profile, date).stream().filter(c -> result.ruleStatus() != EvaluationStatus.PASS)
@@ -67,7 +72,9 @@ public class BriefingGenerator {
         String reason = switch (status) {
             case ELIGIBLE -> "저장한 프로필이 현재 구조화된 자격조건을 충족합니다. 최종 심사는 기관에서 진행합니다.";
             case NEAR_MISS -> "일부 조건을 충족하지 못했습니다. 부족 조건과 공식 예외를 확인해 주세요.";
-            case UNKNOWN -> "추가 확인이 필요한 정책입니다. 현재 정보만으로 신청 가능 여부를 확정할 수 없습니다.";
+            case UNKNOWN -> trusted
+                    ? "확인할 조건에서 부족한 프로필 정보와 기관 확인 항목을 살펴보세요."
+                    : "이 정책의 자격조건은 검증 대기 중입니다. 공식 안내에서 대상 조건을 확인해 주세요.";
             case NOT_ELIGIBLE -> "현재 입력 조건으로는 대상이 아닙니다.";
         };
         var labels=new ArrayList<>(signals);

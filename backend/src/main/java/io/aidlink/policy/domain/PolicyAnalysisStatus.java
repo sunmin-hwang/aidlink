@@ -5,6 +5,10 @@ public enum PolicyAnalysisStatus {
     AI_PARSED,
     AUTO_VALIDATED,
     HUMAN_VERIFIED,
-    REVIEW_REQUIRED
+    REVIEW_REQUIRED;
+
+    public boolean verifiedForEligibility() {
+        return this == HUMAN_VERIFIED || this == AUTO_VALIDATED;
+    }
 }
 
