@@ -8,7 +8,7 @@ import re
 import subprocess
 import time
 from pathlib import Path
-from urllib.parse import urljoin
+from urllib.parse import urljoin, urlsplit, urlunsplit
 
 from policy_gov24_catalog_compare import detail_sequence, key
 from policy_source_batch import BeautifulSoup, Fetcher, REDIRECTS, USER_AGENT, timestamp, write_json
@@ -54,6 +54,11 @@ def detail_fields(html, policy):
     return matched
 
 
+def explicit_detail_url(address):
+    parts = urlsplit(address)
+    return urlunsplit(parts._replace(path=parts.path.rstrip("/") + "/"))
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("api_comparison", type=Path)
@@ -62,6 +67,8 @@ def main():
     parser.add_argument("--chrome", type=Path, required=True)
     parser.add_argument("--profile", type=Path, required=True)
     parser.add_argument("--limit", type=int, default=40)
+    parser.add_argument("--direct-detail", action="store_true",
+                        help="visit the explicit detail path after the service's slash redirect has been verified")
     args = parser.parse_args()
     if args.limit < 1 or not args.chrome.is_file():
         parser.error("positive limit and an installed Chrome executable are required")
@@ -81,17 +88,18 @@ def main():
         if attempted >= args.limit:
             break
         policy = policies[external]
-        address = policy["official_detail_url"]
-        if not detail_sequence(address, external):
+        original = policy["official_detail_url"]
+        if not detail_sequence(original, external):
             raise SystemExit(f"inconsistent official detail address for {external}")
-        rules = app.policy(address)
-        if not rules.can_fetch(USER_AGENT, address) or not rules.can_fetch("*", address):
+        address = explicit_detail_url(original) if args.direct_detail else original
+        rules = app.policy(original)
+        if not all(rules.can_fetch(agent, link) for agent in (USER_AGENT, "*") for link in (original, address)):
             raise SystemExit("official website disallows this path")
         rate = rules.request_rate(USER_AGENT)
         delay = max(2, rules.crawl_delay(USER_AGENT) or 0, rate.seconds / rate.requests if rate and rate.requests else 0)
         status, headers, _ = app.request(address, delay, limit=32_768)
         attempted += 1
-        record = {"collected_url": address, "final_url": address, "http_status": status,
+        record = {"collected_url": original, "final_url": address, "http_status": status,
                   "checked_at": timestamp(), "external_id": external}
         if status in REDIRECTS and headers.get("Location"):
             redirect = urljoin(address, headers["Location"])
