@@ -14,6 +14,9 @@ from policy_gov24_catalog_compare import detail_sequence, key
 from policy_source_batch import BeautifulSoup, Fetcher, REDIRECTS, USER_AGENT, timestamp, write_json
 
 
+MAX_IDENTICAL_UNMATCHED = 3
+
+
 def detail_fields(html, policy):
     page = BeautifulSoup(html, "html.parser", from_encoding="utf8")
     block = page.select_one("main") or page.select_one("#container") or page.body
@@ -81,6 +84,8 @@ def main():
     args.output.mkdir(parents=True, exist_ok=True)
     app = Fetcher()
     attempted = 0
+    previous_unmatched_sha = None
+    identical_unmatched = 0
     for external in queue:
         destination = args.output / (external.replace(":", "-") + ".json")
         if destination.exists():
@@ -133,6 +138,15 @@ def main():
         write_json(destination, record)
         print(external, status, bool(record.get("observed_fields")), flush=True)
         if status in (403, 429, 503):
+            break
+        unmatched_sha = record.get("sha256") if not record.get("observed_fields") else None
+        if unmatched_sha and unmatched_sha == previous_unmatched_sha:
+            identical_unmatched += 1
+        else:
+            identical_unmatched = int(bool(unmatched_sha))
+        previous_unmatched_sha = unmatched_sha
+        if identical_unmatched >= MAX_IDENTICAL_UNMATCHED:
+            print("Stopped after consecutive policies returned the same unverified document.", flush=True)
             break
     print("New attempted policies", attempted, flush=True)
 
