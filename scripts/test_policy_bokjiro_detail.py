@@ -1,9 +1,27 @@
 import unittest
 
-from policy_bokjiro_detail import detail_fields
+from policy_bokjiro_detail import detail_fields, ministry_detail_fields
 
 
 class BokjiroDetailTest(unittest.TestCase):
+    def test_ministry_requires_the_policy_and_each_selected_body_tab(self):
+        tabs = {
+            "target": "지원대상 선택됨\n지원대상\n저소득 구직자",
+            "benefit": "서비스 내용 선택됨\n서비스 내용\n취업지원 서비스",
+            "procedure": "신청방법 선택됨\n고용센터 방문 신청",
+        }
+        title = "국민취업지원제도"
+        issuer = "고용노동부 국민취업지원기획팀"
+        result = ministry_detail_fields(title, issuer, tabs, title, "고용노동부")
+        self.assertEqual(result["target"], "저소득 구직자")
+        self.assertEqual(result["procedure"], "고용센터 방문 신청")
+        self.assertIsNone(ministry_detail_fields(title, issuer, tabs, title, "보건복지부"))
+        self.assertIsNone(ministry_detail_fields(title, issuer, tabs, "다른 정책", "고용노동부"))
+        stale_tabs = {**tabs, "procedure": tabs["benefit"]}
+        self.assertIsNone(ministry_detail_fields(title, issuer, stale_tabs, title, "고용노동부"))
+        empty_tabs = {**tabs, "procedure": "신청방법 선택됨\n신청방법"}
+        self.assertIsNone(ministry_detail_fields(title, issuer, empty_tabs, title, "고용노동부"))
+
     def test_shared_district_uses_official_phone_area_code(self):
         page = """<main>
         <h1>저소득 주민 건강보험료 지원</h1><p>지자체</p><p>고성군</p>

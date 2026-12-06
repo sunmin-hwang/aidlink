@@ -14,9 +14,32 @@ AREA_CODES = {
     "제주특별자치도": "064",
 }
 
+MINISTRY_TABS = {"target": "지원대상", "benefit": "서비스 내용", "procedure": "신청방법"}
+
 
 def agency_key(value):
     return key(value.replace("강원도", "강원특별자치도").replace("전라북도", "전북특별자치도"))
+
+
+def ministry_detail_fields(title, issuer, tabs, listed_title, provider):
+    """Accept only the matching ministry detail with all three distinct, selected tabs."""
+    if not key(listed_title) or not agency_key(provider):
+        return None
+    if key(title) != key(listed_title) or not agency_key(issuer).startswith(agency_key(provider)):
+        return None
+    fields = {"title": title, "issuer": issuer, "payment_cycle": "", "last_modified": ""}
+    for field, label in MINISTRY_TABS.items():
+        lines = [line.strip() for line in tabs.get(field, "").splitlines() if line.strip()]
+        if len(lines) < 2 or lines[0] != label + " 선택됨":
+            return None
+        if lines[1] == label:
+            lines = lines[2:]
+        else:
+            lines = lines[1:]
+        if not lines:
+            return None
+        fields[field] = "\n".join(lines)
+    return fields
 
 
 def issuing_body(provider, district, district_shared, location_labels, contacts):
