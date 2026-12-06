@@ -14,6 +14,7 @@ import org.springframework.scheduling.TaskScheduler;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.*;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.web.server.ResponseStatusException;
 import java.sql.Timestamp;
 import java.time.*;
@@ -49,6 +50,7 @@ class AccountLifecyclePostgresTest {
     @MockitoSpyBean AccountErasureLedger ledger;
     @MockitoSpyBean AccountVerificationMailGateway mail;
     @MockitoBean(name="taskScheduler") TaskScheduler scheduler;
+    private final String loginSource = "lifecycle-login-" + UUID.randomUUID();
     final AtomicReference<Instant> now=new AtomicReference<>();
     final AtomicReference<String> code=new AtomicReference<>(),resetLink=new AtomicReference<>();
     long id,otherId;
@@ -84,8 +86,15 @@ class AccountLifecyclePostgresTest {
     String state(){return jdbc.queryForObject("SELECT account_status FROM app_user WHERE id=?",String.class,id);}
     String proof(){return lifecycle.authenticateRecovery(EMAIL,PASSWORD,SESSION,IP).proof();}
     void fails(HttpStatus status,Runnable action){assertThatThrownBy(action::run).isInstanceOfSatisfying(ResponseStatusException.class,e->assertThat(e.getStatusCode()).isEqualTo(status));}
+    private MockHttpServletRequestBuilder loginRequest() {
+        return post("/api/v1/auth/login").with(request -> {
+            request.setRemoteAddr(loginSource);
+            return request;
+        });
+    }
+
     MockHttpSession login(String email,String password)throws Exception {
-        return (MockHttpSession)mvc.perform(post("/api/v1/auth/login").contentType("application/json")
+        return (MockHttpSession)mvc.perform(loginRequest().contentType("application/json")
                 .content(mapper.writeValueAsString(Map.of("email",email,"password",password))))
                 .andExpect(status().isOk()).andReturn().getRequest().getSession(false);
     }
@@ -102,19 +111,19 @@ class AccountLifecyclePostgresTest {
         assertThat(mapper.readTree(response.getResponse().getContentAsString()).path("deletionDueAt").asText()).isEqualTo(now.get().plusSeconds(604800).toString());
         assertThat(a.isInvalid()).isTrue();
         mvc.perform(get("/api/v1/me/profile").session(b)).andExpect(status().isUnauthorized());
-        mvc.perform(post("/api/v1/auth/login").contentType("application/json").content(mapper.writeValueAsString(Map.of("email",EMAIL,"password",PASSWORD))))
+        mvc.perform(loginRequest().contentType("application/json").content(mapper.writeValueAsString(Map.of("email",EMAIL,"password",PASSWORD))))
                 .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("ACCOUNT_RECOVERY_REQUIRED"));
         assertThat(state()).isEqualTo("WITHDRAWN");
     }
     @Test void recoveryRoutingRequiresCorrectCredentialsAndNeverCreatesAuthentication()throws Exception {
         withdraw();
         for(String email:List.of(EMAIL,"lifecycle-it-missing@example.test")) {
-            mvc.perform(post("/api/v1/auth/login").contentType("application/json")
+            mvc.perform(loginRequest().contentType("application/json")
                     .content(mapper.writeValueAsString(Map.of("email",email,"password","incorrect-password"))))
                     .andExpect(status().isUnauthorized()).andExpect(jsonPath("$.code").doesNotExist())
                     .andExpect(jsonPath("$.message").value("이메일 또는 비밀번호가 올바르지 않습니다."));
         }
-        var attempt=mvc.perform(post("/api/v1/auth/login").contentType("application/json")
+        var attempt=mvc.perform(loginRequest().contentType("application/json")
                 .content(mapper.writeValueAsString(Map.of("email",EMAIL,"password",PASSWORD))))
                 .andExpect(status().isConflict()).andExpect(header().string("Cache-Control","no-store"))
                 .andExpect(jsonPath("$.code").value("ACCOUNT_RECOVERY_REQUIRED")).andReturn();
@@ -126,19 +135,19 @@ class AccountLifecyclePostgresTest {
     }
     @Test void recoveryRoutingStopsAtTheExactDeadline()throws Exception {
         withdraw();advance(604799);
-        mvc.perform(post("/api/v1/auth/login").contentType("application/json")
+        mvc.perform(loginRequest().contentType("application/json")
                 .content(mapper.writeValueAsString(Map.of("email",EMAIL,"password",PASSWORD))))
                 .andExpect(status().isConflict());
         for(int seconds:List.of(1,1)) {
             advance(seconds);
-            mvc.perform(post("/api/v1/auth/login").contentType("application/json")
+            mvc.perform(loginRequest().contentType("application/json")
                     .content(mapper.writeValueAsString(Map.of("email",EMAIL,"password",PASSWORD))))
                     .andExpect(status().isUnauthorized()).andExpect(jsonPath("$.code").doesNotExist());
         }
         assertThat(state()).isEqualTo("WITHDRAWN");
     }
     @Test void activeLoginStillSucceedsWithoutRecoveryRouting()throws Exception {
-        mvc.perform(post("/api/v1/auth/login").contentType("application/json")
+        mvc.perform(loginRequest().contentType("application/json")
                 .content(mapper.writeValueAsString(Map.of("email",EMAIL,"password",PASSWORD))))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.email").value(EMAIL))
                 .andExpect(jsonPath("$.code").doesNotExist());
@@ -173,7 +182,7 @@ class AccountLifecyclePostgresTest {
         String token=resetLink.get().substring(resetLink.get().indexOf("#token=")+7);
         resets.reset(token,"lifecycle-it-new-password",IP);
         assertThat(state()).isEqualTo("WITHDRAWN");
-        mvc.perform(post("/api/v1/auth/login").contentType("application/json").content(mapper.writeValueAsString(Map.of("email",EMAIL,"password","lifecycle-it-new-password"))))
+        mvc.perform(loginRequest().contentType("application/json").content(mapper.writeValueAsString(Map.of("email",EMAIL,"password","lifecycle-it-new-password"))))
                 .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("ACCOUNT_RECOVERY_REQUIRED"));
         var result=lifecycle.authenticateRecovery(EMAIL,"lifecycle-it-new-password",SESSION,IP);
         lifecycle.restore(result.proof(),SESSION,true,IP);login(EMAIL,"lifecycle-it-new-password");

@@ -15,7 +15,8 @@ services:
       # Keep normal tiered compilation for sustained CPU work such as BCrypt.
       JAVA_TOOL_OPTIONS: -Xms64m -Xmx256m -XX:MaxMetaspaceSize=128m -XX:+UseSerialGC
       SPRING_PROFILES_ACTIVE: postgres
-      SERVER_FORWARD_HEADERS_STRATEGY: framework
+      # Use the client address Caddy sets in X-Forwarded-For for login limits.
+      SERVER_FORWARD_HEADERS_STRATEGY: native
       MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE: health,info,prometheus
       SERVER_TOMCAT_THREADS_MAX: "40"
       SERVER_TOMCAT_THREADS_MIN_SPARE: "4"
