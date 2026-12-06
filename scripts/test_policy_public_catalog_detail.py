@@ -4,6 +4,25 @@ from policy_public_catalog_detail import address, retryable_receipt, verify
 
 
 class GangnamDetailTest(unittest.TestCase):
+    def test_former_ministry_name_requires_matching_upstream_identity_and_body(self):
+        external = "GOV24:138300000054"
+        title = "고립·은둔 청소년 원스톱 패키지 지원"
+        current = "성평등가족부"
+        policy = {"external_id": external, "name": title, "provider": current,
+                  "api_title": title, "api_detail_title": title, "api_provider": current,
+                  "api_detail_provider": current, "api_target": "고립·은둔 청소년", "api_period": "상시신청",
+                  "api_procedure": "지역 청소년상담복지센터에 신청"}
+        text = "\n".join(("인쇄", title, "지원대상", policy["api_target"], "지원내용", "상담 지원",
+                          "신청방법", policy["api_procedure"], "구비서류", "신청서", "서비스 정보",
+                          "신청기한", policy["api_period"], "소관기관", "여성가족부"))
+        receipt = {"http_status": 200, "final_url": address(external), "text": text}
+        result = verify(receipt, policy)
+        self.assertEqual(result["observed_fields"]["provider"], "여성가족부")
+        self.assertIn(result["provider_identity_source"], result["validation_note"])
+        for field in ("api_title", "api_detail_provider", "api_target", "api_procedure", "api_period"):
+            with self.subTest(field=field):
+                self.assertFalse(verify(receipt, {**policy, field: "다른 값"}))
+
     def test_requires_matching_address_title_provider_and_sections(self):
         policy = {"external_id": "GOV24:B55258300002", "name": "장애인 취업알선 지원금 지급",
                   "provider": "한국장애인고용공단", "api_period": "상시신청", "api_target": "이전 요건",

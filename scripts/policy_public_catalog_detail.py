@@ -16,6 +16,7 @@ from policy_source_batch import Fetcher, write_json
 
 
 SOURCES = {"gangnam": "강남구 공개 복지 상세", "incheon": "인천시 보조금24 공개 상세"}
+MINISTRY_RENAME_SOURCE = "https://www.mogef.go.kr/nw/enw/nw_enw_s001d.do?bbtSn=712949&mid=mda700"
 
 
 def address(external_id, source="gangnam"):
@@ -104,12 +105,33 @@ def incheon_fields(text, policy):
     return fields if all(fields.values()) else {}
 
 
+def former_ministry_fields(text, policy):
+    current = "성평등가족부"
+    if any(key(policy.get(field)) != key(current) for field in ("provider", "api_provider", "api_detail_provider")):
+        return {}
+    if any(key(policy.get(field)) != key(policy["name"]) for field in ("api_title", "api_detail_title")):
+        return {}
+    fields = detail_fields(text, {**policy, "provider": "여성가족부"})
+    if not all(key(fields.get(field)) and key(fields[field]) == key(policy.get(f"api_{field}"))
+               for field in ("target", "procedure", "period")):
+        return {}
+    return fields
+
+
 def verify(receipt, policy, source="gangnam"):
     url = address(policy["external_id"], source)
     if receipt.get("http_status") != 200 or receipt.get("final_url") != url:
         return {}
     extract = incheon_fields if source == "incheon" else detail_fields
-    fields = extract(receipt.get("text", ""), policy)
+    page_text = receipt.get("text", "")
+    fields = extract(page_text, policy)
+    identity_evidence = {}
+    note = f"{SOURCES[source]}에서 정책명·소관기관·지원대상·절차·신청기한을 확인했다."
+    if not fields and source == "gangnam":
+        fields = former_ministry_fields(page_text, policy)
+        if fields:
+            note += f" 페이지의 여성가족부는 2025-10-01 출범한 성평등가족부의 이전 명칭이다. {MINISTRY_RENAME_SOURCE}"
+            identity_evidence["provider_identity_source"] = MINISTRY_RENAME_SOURCE
     if not fields:
         return {}
     comparison = {
@@ -120,7 +142,7 @@ def verify(receipt, policy, source="gangnam"):
     return {
         "verified_external_ids": [policy["external_id"]], "link_type": "OFFICIAL_BODY",
         "observed_fields": fields, "upstream_comparison": comparison,
-        "validation_note": f"{SOURCES[source]}에서 정책명·소관기관·지원대상·절차·신청기한을 확인했다."
+        "validation_note": note, **identity_evidence,
     }
 
 
