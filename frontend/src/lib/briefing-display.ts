@@ -3,7 +3,7 @@ import type { Policy } from "./types";
 export type BriefingSummary = { id: string; status: "COMPLETED" | "FAILED"; createdAt: string };
 export type BriefingItem = Pick<Policy, "applicationStart" | "applicationEnd" | "applicationPeriod" | "sourceUrl" | "applicationUrl">
   & { policyId: number; name: string; provider: string; category: string; status: string; reason: string; checkConditions: string[] };
-export type BriefingReport = BriefingSummary & { failureMessage: string | null; content: null | {
+export type BriefingReport = BriefingSummary & { pdfFilename?: string; failureMessage: string | null; content: null | {
   evaluationDate: string; regionCode: string | null; evaluatedCount: number;
   candidateLimitReached: boolean; guidance: string; items: BriefingItem[];
 } };

@@ -60,7 +60,7 @@ public class BriefingMailGateway {
                     "최종 자격과 일정은 PDF의 공식 원문에서 확인해 주세요.\n\n"+
                     "수신에 동의한 맞춤 브리핑 PDF를 보내드립니다.\n"+
                     "일정 변경·일시중지와 발송 이력은 로그인 후 정책 브리핑에서 확인할 수 있습니다.\n\n발송 요청: "+deliveryId);
-            helper.addAttachment("aidlink-briefing-"+report.id()+".pdf",new ByteArrayResource(pdf),"application/pdf");
+            helper.addAttachment(report.pdfFilename(),new ByteArrayResource(pdf),"application/pdf");
             message.setHeader("Message-ID","<"+deliveryId+"@aidlink.local>");
             message.setHeader("Resend-Idempotency-Key","briefing-delivery/"+deliveryId);
         } catch(jakarta.mail.MessagingException exception) { throw new org.springframework.mail.MailPreparationException("브리핑 메일을 준비하지 못했습니다.",exception); }

@@ -94,7 +94,7 @@ export default function BriefingsPage() {
       const blob = await response.blob();
       if (!mounted.current || selection.current !== id) return;
       const url = URL.createObjectURL(blob), anchor = document.createElement("a");
-      anchor.href = url; anchor.download = `aidlink-briefing-${id}.pdf`; anchor.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
+      anchor.href = url; anchor.download = report.pdfFilename ?? `aidlink-briefing-${id}.pdf`; anchor.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
     } catch (caught) {
       if (mounted.current && !protectedFailure(caught)) setPdfError("PDF를 받지 못했습니다. 다시 시도해 주세요.");
     }

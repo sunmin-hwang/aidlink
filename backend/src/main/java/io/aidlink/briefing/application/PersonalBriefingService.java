@@ -1,5 +1,6 @@
 package io.aidlink.briefing.application;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.aidlink.user.application.UserProfileOperations;
@@ -13,7 +14,9 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
+import java.time.DayOfWeek;
 import java.time.Instant;
+import java.time.temporal.WeekFields;
 import java.util.*;
 
 @Service
@@ -39,7 +42,16 @@ public class PersonalBriefingService {
 
     public record Access(boolean enabled, String source, boolean subscribed, boolean trialUsed) { }
     public record Summary(UUID id, String status, Instant createdAt) { }
-    public record Report(UUID id, String status, Instant createdAt, BriefingContent content, String failureMessage) { }
+    public record Report(UUID id, String status, Instant createdAt, BriefingContent content, String failureMessage) {
+        @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+        public String pdfFilename() {
+            var date = createdAt.atZone(WeeklyBriefingTime.ZONE).toLocalDate();
+            // Thursday belongs to the month containing at least four days of the week.
+            var thursday = date.with(DayOfWeek.THURSDAY);
+            int week = thursday.get(WeekFields.ISO.weekOfMonth());
+            return String.format(Locale.ROOT, "%d월 %d주차 정책 브리핑.pdf", thursday.getMonthValue(), week);
+        }
+    }
 
     public Access access(String email) {
         long id=user(email).getId();boolean paid=enabled(id);

@@ -73,7 +73,7 @@ class WeeklyDeliveryPostgresTest {
             assertThat(state(id)).containsEntry("status","SENT").containsEntry("attempt_count",1);verify(mail,times(1)).report(any(),any(),any(),eq(id));
         } finally {release.countDown();pool.shutdownNow();}
     }
-    @Test void actualMailpitAcceptanceRecordsTheRfcMessageIdAndAttachment() {
+    @Test void actualMailpitAcceptanceRecordsTheRfcMessageIdAndAttachment() throws Exception {
         var sender=new JavaMailSenderImpl();sender.setHost(System.getenv().getOrDefault("AIDLINK_TEST_SMTP_HOST","127.0.0.1"));sender.setPort(Integer.parseInt(System.getenv().getOrDefault("AIDLINK_TEST_SMTP_PORT","11025")));
         var policy=new MailRecipientPolicy(false,"aidlink.test");
         var gateway=new BriefingMailGateway(sender,true,"noreply@aidlink.test",email,policy);
@@ -86,6 +86,10 @@ class WeeklyDeliveryPostgresTest {
         assertThat(found.path("messages").size()).isEqualTo(1);
         String mailId=found.path("messages").get(0).path("ID").asText();
         String raw=client.get().uri("/api/v1/message/"+mailId+"/raw").retrieve().body(String.class);
-        assertThat(raw).contains(messageId,"application/pdf","aidlink-briefing-"+report+".pdf");
+        assertThat(raw).contains(messageId,"application/pdf");
+        var message = new jakarta.mail.internet.MimeMessage(jakarta.mail.Session.getInstance(new Properties()),
+                new java.io.ByteArrayInputStream(raw.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+        var parts = (jakarta.mail.Multipart) message.getContent();
+        assertThat(parts.getBodyPart(parts.getCount() - 1).getFileName()).isEqualTo(reports.get(email, report).pdfFilename());
     }
 }

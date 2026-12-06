@@ -5,9 +5,11 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import org.springframework.context.annotation.Profile;
 import org.springframework.http.CacheControl;
+import org.springframework.http.ContentDisposition;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.UUID;
 
@@ -29,7 +31,8 @@ public class PersonalBriefingController {
         var report = service.get(auth.getName(), id);
         return ResponseEntity.ok().cacheControl(CacheControl.noStore())
                 .contentType(org.springframework.http.MediaType.APPLICATION_PDF)
-                .header("Content-Disposition", "attachment; filename=\"aidlink-briefing-" + id + ".pdf\"")
+                .headers(headers -> headers.setContentDisposition(ContentDisposition.attachment()
+                        .filename(report.pdfFilename(), StandardCharsets.UTF_8).build()))
                 .body(pdf.render(report));
     }
     @PostMapping("/api/v1/me/briefings")
