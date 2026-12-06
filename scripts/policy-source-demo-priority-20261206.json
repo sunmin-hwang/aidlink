@@ -1,0 +1,70 @@
+[
+  {
+    "id": 10334,
+    "external_id": "GOV24:O00077300004",
+    "url": "https://www.djbea.or.kr/mps/bizTskPbnc/view?menuKey=TOfnnvp207&tsk_pbnc_id=2026-0017",
+    "conditions": "대전일자리경제진흥원의 2026년 공고. 일반 구직단념청년은 18~34세, 6개월 이상 취업·교육·훈련 이력 및 문답 점수 기준을 함께 확인한다. 자립준비·복지시설 입퇴소·북한이탈 청년과 35~39세 지역특화 등 별도 유형이 있다.",
+    "procedure_observed": "고용24에서 대전일자리지원센터를 선택하거나 온라인 접수가 어려우면 센터에 방문한다. 지역특화 유형은 센터 유선 신청 여부를 확인한다.",
+    "period": "공고 표기는 2026-01-27~2026-12-31이고, 본문은 선착순 마감 및 기수별 운영을 명시한다. 잔여 자리와 현재 접수 여부는 확인되지 않았다.",
+    "period_review_required_reason": "표시 종료일 전이라도 선착순 마감될 수 있으며 기수별 잔여 접수를 확인할 수 없음."
+  },
+  {
+    "id": 5767,
+    "external_id": "GOV24:507000000766",
+    "url": "https://www.andong.go.kr/health/contents.do?mId=0302010600",
+    "conditions": "안동에 주민등록한 산모의 출산가정. 건강보험료 합산액 기준 중위소득 150% 이하 기본지원 유형과 별도 유형을 보건소 안내에서 확인한다. 별도 본인부담금 지원은 아동 주소 등 추가 조건이 있다.",
+    "procedure_observed": "안동시보건소 주민건강지원센터 방문, 정부24 맘편한임신 또는 복지로를 통해 신청한다.",
+    "period": "출산예정일 40일 전부터 실제 출산일 60일 후까지 신청. 이용 유효기간은 실제 출산일 90일 후까지다. 개인별 접수 가능 여부는 두 날짜가 있어야 확인된다."
+  },
+  {
+    "id": 8415,
+    "external_id": "GOV24:650000000271",
+    "url": "https://www.jeju.go.kr/lifecycle/policy/list.htm?act=view&seq=43",
+    "conditions": "제주 거주 출산 또는 출산예정 여성농업인으로 농업경영정보 등록 또는 농업인 확인서가 필요하다. 도 안내는 임신 85일 이후 유산·조산·사산을 포함한다.",
+    "procedure_observed": "농업인 확인 서류 등을 준비해 주소지 읍면사무소 또는 동주민센터를 방문하거나 제주e민원 신청 경로를 이용한다.",
+    "period": "출산 전 90일부터 출산 후 120일 사이 최대 70일은 도우미 지원 범위다. 별도의 이번 회차 접수기간과 예산 잔여 여부는 안내에서 확인되지 않았다."
+  },
+  {
+    "id": 4410,
+    "external_id": "GOV24:467000000127",
+    "url": "https://www.gunsan.go.kr/impi/m688/view/9046800",
+    "conditions": "만 18~65세 귀농인으로 타지역 1년 이상 거주 후 군산시 농촌으로 농업경영 목적으로 이주해 실제 거주·영농 중이며 전입 6년 미만. 군산 농어촌에 소재한 150㎡ 이하 자가 소유 농가주택의 수리 또는 신축 설계 지원이다.",
+    "procedure_observed": "군산시 임피면 공고의 첨부 사업지침에 신청 및 제출서류가 안내된다.",
+    "period": "군산시 2026년 공고 회차 신청기간은 2026년 2월 3일~2월 27일이고 종료됐다. 후속 회차는 이 공고로 확인할 수 없다.",
+    "confirm_period": "2026.02.03 ~ 2026.02.27"
+  },
+  {
+    "id": 2317,
+    "external_id": "GOV24:374000000594",
+    "url": "https://www.suwon.go.kr/sw-www/deptHome/dep_edu/culture04/culture04-02/culture04-02-01.jsp",
+    "conditions": "면접 예정인 19~39세 수원시 청년이 대상이며 고교 졸업예정자를 포함한다. 거주·면접 증빙으로 확인한다. 정장 대여는 4일, 연 3회 한도이다.",
+    "procedure_observed": "수원시 안내는 수원청년포털 온라인 예약을 명시한다.",
+    "period": "시 안내의 연간 운영은 2~12월 예산 범위 내다. 실제 신청을 받는 수원청년포털은 2026년 예산 소진에 따른 무료대여 종료를 공지했다.",
+    "period_review_required_reason": "수원시의 연간 안내와 별개로 실제 접수처 수원청년포털이 2026년 예산 소진과 대여 종료를 공지했다.",
+    "corroborating_url": "https://www.swyouth.kr/contents/124082"
+  },
+  {
+    "id": 6998,
+    "external_id": "GOV24:560000000143",
+    "url": "https://www.pocheon.go.kr/newsvision/contents.do?key=31096",
+    "conditions": "포천시 공공임대주택 거주 청년 또는 혼인 7년 이내 신혼부부 유형. 임대보증금 지원을 월 임대료 지원과 구분해야 한다.",
+    "period": "시 검색 색인에 2026년 임대보증금 회차 표기가 있으나 공식 직접 검사는 robots.txt로 제한됐다. 접수 여부 보류.",
+    "evidence_only": true
+  },
+  {
+    "id": 2639,
+    "external_id": "GOV24:399000000107",
+    "url": "https://www.nyj.go.kr/www/contents.do?key=2875",
+    "conditions": "남양주시 공식 안내의 기초생활수급자 중 중풍·와상 등으로 기저귀를 사용하는 65세 이상 노인. 읍면동을 통해 시에서 대상자를 확정한다.",
+    "period": "안내는 분기별 신청·배송 절차를 명시하나 접수일은 없다. 공식 직접 검사는 robots.txt로 제한됐다.",
+    "evidence_only": true
+  },
+  {
+    "id": 1417,
+    "external_id": "GOV24:319000000151",
+    "url": "https://dongjak.go.kr/portal/main/contents.do?menuNo=201094",
+    "conditions": "입주 공고일 기준 창업 3년 이내 업체. 체납·휴폐업 등은 제한된다. 공실 발생 시 동작구 홈페이지에 공고한다.",
+    "period": "시설 이용 기간은 기본 2년이다. 별도 모집 회차의 날짜는 확인하지 못했으며 공식 직접 검사는 robots.txt로 제한됐다.",
+    "evidence_only": true
+  }
+]

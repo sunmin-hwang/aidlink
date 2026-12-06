@@ -23,7 +23,7 @@ class PolicyLinkDiscoveryPostgresTest {
         external="DISCOVERY:"+UUID.randomUUID();
         id=jdbc.queryForObject("INSERT INTO policy(external_id,name,provider,category,region_code,description,target_description,support_content,application_method,application_url,source_url,analysis_status) VALUES(?,'청년 월세 지원',?,'주거','SEOUL','설명','청년','월세','신청',?,'https://plus.gov.kr/portal/benefitV2/benefitTotalSrvcList/benefitSrvcDtl?svcId=X','RAW') RETURNING id",Long.class,external,external,root);
         http=new OfficialLinkExplorerTest.Http();http.pages.put(root,"<title>기관</title><a href='/detail?id=ABCD1234'>청년 월세 지원</a>");http.pages.put(url,"<h1>청년 월세 지원</h1><p>지원대상 청년 신청방법 방문</p>");
-        links=new PolicyLinkService(jdbc,http,mock(PublicPolicyCache.class));
+        links=new PolicyLinkService(jdbc,http,mock(PublicPolicyCache.class),mock(Gov24BrowserReceipts.class));
         service=new PolicyLinkDiscoveryService(jdbc,links,OfficialLinkExplorerTest.explorer(http),new ObjectMapper(),new DataSourceTransactionManager(jdbc.getDataSource()));
     }
     @AfterEach void clean(){if(id!=0)jdbc.update("DELETE FROM policy WHERE id=? AND external_id=?",id,external);}

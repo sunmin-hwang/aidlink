@@ -17,6 +17,12 @@ test("a shared source link appears once and preserves policy-specific query para
   assert.equal(policyLinks("", "https://portal.or.kr/").source.label, "기관·서비스 홈페이지");
 });
 
+test("the final Government24 policy detail appears as a source link", () => {
+  const source = "https://plus.gov.kr/portal/benefitV2/benefitTotalSrvcList/benefitSrvcDtl/?svcSeq=1&bnefType=all&svcId=A";
+  assert.equal(policyLinks("", source).source.url, source);
+  assert.equal(policyUrl(source + "&svcId=B"), null);
+});
+
 test("unsafe, placeholder and retired links stay hidden without inventing a cause", () => {
   for (const url of ["", "broken", "javascript:alert(1)", "https://user:secret@portal.or.kr/", "https://example.go.kr/test", "https://plus.gov.kr/portal/benefitV2/benefitTotalSrvcList/benefitSrvcDtl?svcId=1", "https://www.gov.kr/portal/rcvfvrSvc/dtlEx/1"]) {
     assert.equal(policyUrl(url), null);

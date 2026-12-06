@@ -3,8 +3,10 @@ export function policyUrl(value: string | null | undefined): string | null {
     const url = new URL(value ?? "");
     const host = url.hostname.toLowerCase();
     const placeholder = /(^|\.)example\.(go\.kr|com|org|net)$/.test(host);
+    const government24Detail = /^https:\/\/plus\.gov\.kr\/portal\/benefitV2\/benefitTotalSrvcList\/benefitSrvcDtl\/\?svcSeq=[0-9]+&bnefType=all&svcId=[A-Za-z0-9]+$/;
     const retired = ((host === "www.gov.kr" || host === "gov.kr") && url.pathname.startsWith("/portal/rcvfvrSvc/dtlEx/"))
-      || (host === "plus.gov.kr" && url.pathname.startsWith("/portal/benefitV2/benefitTotalSrvcList/benefitSrvcDtl"));
+      || (host === "plus.gov.kr" && url.pathname.startsWith("/portal/benefitV2/benefitTotalSrvcList/benefitSrvcDtl")
+        && !government24Detail.test(url.href));
     return ["http:", "https:"].includes(url.protocol) && !url.username && !url.password && !placeholder && !retired
       ? url.toString() : null;
   } catch {

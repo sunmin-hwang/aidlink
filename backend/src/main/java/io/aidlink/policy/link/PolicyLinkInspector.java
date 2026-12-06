@@ -24,7 +24,8 @@ public class PolicyLinkInspector {
         Integer httpStatus = null;
         try {
             for (int redirects = 0; redirects <= 4; redirects++) {
-                if (PublicPolicyLink.usableUrl(current).isEmpty() || !allowedDestination(URI.create(current))) {
+                if (PublicPolicyLink.isGovernment24BenefitRoute(current)
+                        || PublicPolicyLink.usableUrl(current).isEmpty() || !allowedDestination(URI.create(current))) {
                     return new LinkCheckResult(BLOCKED_URL, current, httpStatus, "게시 제외 경로이거나 허용되지 않은 외부 주소입니다.");
                 }
                 Connection.Response response = fetchPage(current);

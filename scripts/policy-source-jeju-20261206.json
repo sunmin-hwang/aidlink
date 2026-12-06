@@ -1,0 +1,150 @@
+[
+  {
+    "id": 8417,
+    "external_id": "GOV24:650000000273",
+    "url": "https://www.jeju.go.kr/lifecycle/policy/list.htm?act=view&seq=7",
+    "conditions": "난임 진단을 받은 부부가 대상이고 사실혼을 포함한다. 시술별 횟수와 한도를 별도로 확인한다.",
+    "procedure_observed": "주소지 관할 보건소에 연락해 진단서와 부부의 건강보험 확인서 등 제출서류를 확인한다.",
+    "period": "도 안내는 연중 신청을 명시한다. 신청인의 시술 단계와 보건소 처리 여부는 개별 확인한다."
+  },
+  {
+    "id": 8425,
+    "external_id": "GOV24:650000000283",
+    "url": "https://www.jeju.go.kr/lifecycle/policy/list.htm?act=view&seq=15",
+    "conditions": "산모·신생아 건강관리 서비스를 이용하고 신생아가 제주에 주민등록을 두고 거주해야 한다. 타 지역 동일 지원과 산후조리비 중복을 제외한다.",
+    "procedure_observed": "납부 영수증과 통장사본 등을 준비해 주소지 보건소에 확인한다.",
+    "period": "연중 운영하며 서비스 종료 후 60일 이내 신청한다. 개인 서비스 종료일이 필요하다."
+  },
+  {
+    "id": 8474,
+    "external_id": "GOV24:650000001101",
+    "url": "https://www.jeju.go.kr/lifecycle/policy/list.htm?act=view&seq=22",
+    "conditions": "아동수당 중지 대상인 9세 이상 12세 이하 초등학생으로 기준 중위소득 120% 이하이며 스포츠강좌 이용권 대상 활동과의 중복 제한이 있다.",
+    "procedure_observed": "주소지 읍면동 주민센터 또는 본인인증을 거친 정부24에서 신청한다.",
+    "period": "제주도 공식 안내가 2026년 1월 2일~12월 31일을 접수기간으로 명시한다.",
+    "confirm_period": "2026.01.02 ~ 2026.12.31"
+  },
+  {
+    "id": 8490,
+    "external_id": "GOV24:650000001136",
+    "url": "https://www.jeju.go.kr/lifecycle/policy/list.htm?act=view&seq=24",
+    "conditions": "생애 최초 어린이집 입학 영유아의 원복 등 입학준비 물품을 지원한다.",
+    "procedure_observed": "행정시 여성가족과가 어린이집에 교부하며 어린이집에서 준비물을 부모에게 배부한다.",
+    "period": "생애 최초 입학 시 수시 신청. 해당 아동의 최초 입학 사실을 확인해야 한다."
+  },
+  {
+    "id": 8486,
+    "external_id": "GOV24:650000001132",
+    "url": "https://www.jeju.go.kr/lifecycle/policy/list.htm?act=view&seq=39",
+    "conditions": "영아가 제주에 주민등록을 두고 거주하고, 출생 당시 부모 중 한 명이 6개월 이상 제주에 주민등록했으며 신청 시에도 거주한다. 영아는 출생 후 12개월 미만이어야 하고 유사 목적 중복지원이 제한된다.",
+    "procedure_observed": "산후조리원 영수증 등을 준비해 주소지 보건소에 신청서류를 확인한다.",
+    "period": "연중, 산후조리원 이용 종료 후 60일 이내. 영아 월령 조건도 동시에 적용한다."
+  },
+  {
+    "id": 8483,
+    "external_id": "GOV24:650000001129",
+    "url": "https://www.jeju.go.kr/lifecycle/policy/list.htm?act=view&seq=45",
+    "conditions": "출산(예정)일 기준 제주 주민등록인 임신 30주 이상 또는 출산 여성. 도민 배우자가 있는 결혼이민자와 도내 등록 재외국민 관련 예외 및 유·사산 증빙은 도 상세를 확인한다.",
+    "procedure_observed": "산모수첩, 병원확인서 또는 출산증명 등에 해당하는 증빙을 갖춰 읍면동에 방문한다.",
+    "period": "임신 30주부터 출산일 후 4개월까지 신청. 증서 효력은 교부 후 3개월이다."
+  },
+  {
+    "id": 8484,
+    "external_id": "GOV24:650000001130",
+    "url": "https://www.jeju.go.kr/lifecycle/policy/list.htm?act=view&seq=47",
+    "conditions": "출산·육아용품 대여를 희망하는 가정. 대여료는 품목별로 다르다.",
+    "procedure_observed": "신분증을 준비해 지정 제주점 또는 서귀포점에 방문한다.",
+    "period": "연중 안내. 찾아가는 대여 일정과 재고는 월별로 확인해야 한다."
+  },
+  {
+    "id": 8408,
+    "external_id": "GOV24:650000000263",
+    "url": "https://www.jeju.go.kr/lifecycle/policy/list.htm?act=view&seq=49",
+    "conditions": "제주에 출생·입양 신고되어 부모 주민등록표에 등재된 자녀. 부 또는 모가 자녀 출생 전부터 제주에 계속 등록한 기간이 첫째 6개월, 둘째 이상 12개월 이상이어야 한다.",
+    "procedure_observed": "신분증과 통장사본 등을 준비해 주소지 읍면동 또는 정부24 행복출산에서 신청한다.",
+    "period": "분할 지급 일정은 안내되어 있으나 접수기한과 현재 접수 여부는 해당 상세에 명시되지 않았다."
+  },
+  {
+    "id": 8485,
+    "external_id": "GOV24:650000001131",
+    "url": "https://www.jeju.go.kr/lifecycle/policy/list.htm?act=view&seq=56",
+    "conditions": "제주에 주소를 두고 총 36개월 이상 거주한 19~39세 근로소득 청년으로 연소득 4,500만원 이하. 신규·대환 대출 한도와 이자보전은 구분한다.",
+    "procedure_observed": "NH농협은행 대출 상담 후 제주도의 융자지원 추천서를 거쳐 진행한다.",
+    "period": "공개 상세에서 이번 회차 접수일이나 예산 잔여 여부는 확인되지 않았다."
+  },
+  {
+    "id": 8478,
+    "external_id": "GOV24:650000001119",
+    "url": "https://www.jeju.go.kr/lifecycle/policy/list.htm?act=view&seq=60",
+    "conditions": "부모와 별도 거주하는 35~39세 무주택 청년으로 기준 중위소득 60% 이하, 재산 1억 2,200만원 이하여야 한다.",
+    "procedure_observed": "정부24 온라인 또는 읍면동 방문으로 신청한다.",
+    "period": "제주도 상세에 상시접수라고 명시된다. 개인별 자격과 실제 신청 처리는 별도 확인한다."
+  },
+  {
+    "id": 8476,
+    "external_id": "GOV24:650000001116",
+    "url": "https://www.jeju.go.kr/lifecycle/policy/list.htm?act=view&seq=63",
+    "conditions": "2026 사업 기준 만 18세 이상 40세 미만이고 독립 영농경영 3년 이하인 청년농업인. 경영주 등록일과 생년월일 기준을 적용한다.",
+    "procedure_observed": "농업e지에 신청서와 서류를 제출한다.",
+    "period": "상세가 명시한 2026년 사업 접수는 2025년 11월 5일~12월 11일로 종료됐다. 최신 회차를 확인할 때 이 기간을 재사용하지 않는다.",
+    "period_review_required_reason": "상세에 명시된 2026 사업 회차의 전년도 접수기간으로, 이후 회차의 기간 및 현재 접수는 이 페이지에서 확인되지 않음."
+  },
+  {
+    "id": 11054,
+    "external_id": "GOV24:650000001162",
+    "url": "https://www.jeju.go.kr/lifecycle/policy/list.htm?act=view&seq=67",
+    "conditions": "만 40세 미만이며 독립 어업경영 3년 이하이거나 예정인 청년어업인. 경력에 따라 지원이 달라진다.",
+    "procedure_observed": "제주도 회차 공고에 따라 신청서와 사업계획서, 건강보험자격 확인자료 등을 제출한다.",
+    "period": "12월 공고 예정으로 표시되며 사업지침에 따라 변동된다. 특정 회차 일자나 접수 개시는 확인되지 않았다."
+  },
+  {
+    "id": 8475,
+    "external_id": "GOV24:650000001112",
+    "url": "https://www.jeju.go.kr/lifecycle/policy/list.htm?act=view&seq=68",
+    "conditions": "제주 19~39세 청년의 정책상담 사업. 지원금 지급은 상담·정책참여·피드백 단계 등 참여 조건을 확인한다.",
+    "procedure_observed": "사업 상세에서 연결된 청년이어드림 누리집으로 신청한다.",
+    "period": "제주도 안내에서 고정 지원금 접수기간은 확인되지 않았다."
+  },
+  {
+    "id": 8372,
+    "external_id": "GOV24:650000000220",
+    "url": "https://www.jeju.go.kr/lifecycle/policy/list.htm?act=view&seq=74",
+    "conditions": "제주에 주소를 둔 65세 이상 노인을 고용한 50인 미만 등록 사업체. 4대 사회보험 가입, 근로계약 후 2개월 이상 고용 유지 및 최저임금 조건을 확인한다.",
+    "procedure_observed": "사업장 소재지 읍면동에 서류를 방문 제출한다.",
+    "period": "고용 유지 요건은 확인되었으나 이번 분기 접수 시작일과 마감일은 이 상세에서 확인되지 않았다."
+  },
+  {
+    "id": 8489,
+    "external_id": "GOV24:650000001135",
+    "url": "https://www.jeju.go.kr/lifecycle/policy/list.htm?act=view&seq=96",
+    "conditions": "혼자 일상생활이 어렵고 돌봐줄 가족과 이용 가능한 기존 서비스가 없는 제주도민. 중위소득 120% 이하는 무상이고 초과 시 전액 본인부담이다.",
+    "procedure_observed": "읍면동, 제주가치돌봄 상담콜 또는 도청 온라인 신청에서 접수한다.",
+    "period": "연간 지원 한도가 있지만 현재 접수 창구별 기간은 이 상세에 명시되지 않았다."
+  },
+  {
+    "id": 8493,
+    "external_id": "GOV24:650000001139",
+    "url": "https://www.jeju.go.kr/lifecycle/policy/list.htm?act=view&seq=103",
+    "conditions": "제주 거주 24~47개월 영아의 가구 중 기준 중위소득 150% 이하이고 양육 공백이 있으며 조부모가 정해진 월 돌봄시간 이상 돌보는 경우.",
+    "procedure_observed": "부모 또는 양육권자가 신청서, 양육공백 증빙 등을 가지고 주소지 읍면동을 방문한다.",
+    "period": "매월 1일~15일 접수. 매월 반복하는 일정이며 연간 고정 날짜로 저장하지 않는다."
+  },
+  {
+    "id": 8473,
+    "external_id": "GOV24:650000001099",
+    "url": "https://www.jeju.go.kr/lifecycle/policy/list.htm?act=view&seq=110",
+    "conditions": "2026년 안내 기준 농업경영정보를 등록한 51~80세 짝수 출생연도 여성농업인.",
+    "procedure_observed": "주소지 읍면동을 방문해 검진 지원을 신청한다.",
+    "period": "2026년 1월 1일~12월 31일 신청기간이 명시되어 있다.",
+    "confirm_period": "2026.01.01 ~ 2026.12.31"
+  },
+  {
+    "id": 8415,
+    "external_id": "GOV24:650000000271",
+    "url": "https://jeju.go.kr/lifecycle/policy/list.htm?act=view&seq=43",
+    "conditions": "제주 공식 도메인의 동일 상세. 농업경영정보 등록 또는 확인서를 발급받은 도내 출산(예정) 여성농업인이 대상이다.",
+    "procedure_observed": "주소지 읍면동에 방문 신청한다.",
+    "period": "도우미 지원 범위는 출산 전 90일부터 후 120일 사이 최대 70일. 접수 마감은 상세에 없다. 귀농 안내의 90일·구 단가 표기와 충돌하여 그 안내의 일수와 단가는 적용을 보류한다.",
+    "corroborating_url": "https://www.jeju.go.kr/move/guide/farm.htm"
+  }
+]
