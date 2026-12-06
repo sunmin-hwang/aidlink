@@ -49,31 +49,30 @@ def application_candidate(value):
 
 
 def observation_index(directories):
-    observations = {}
+    latest_access = {}
+    verified = defaultdict(dict)
     for directory in directories:
         for path in sorted(directory.glob("*.json")):
             entry = json.loads(path.read_text(encoding="utf8"))
             url = entry.get("collected_url")
             if not url:
                 continue
-            previous = observations.get(url, {})
-            if previous.get("verified_external_ids"):
-                if not entry.get("verified_external_ids") or entry.get("http_status") != 200:
-                    continue
-                if previous.get("final_url") == entry.get("final_url"):
-                    entry["verified_external_ids"] = sorted(
-                        set(previous["verified_external_ids"]) | set(entry["verified_external_ids"])
-                    )
-            observations[url] = entry
-    return observations
+            external_ids = entry.get("verified_external_ids", [])
+            final_url = entry.get("final_url")
+            access = entry
+            if external_ids:
+                # Access to a shared address does not transfer a policy's content verdict.
+                access = {key: value for key, value in entry.items()
+                          if key in {"collected_url", "final_url", "http_status",
+                                     "checked_at", "sha256", "error"}}
+            latest_access[url] = access
+            if entry.get("http_status") == 200 and url_parts(final_url):
+                for external in external_ids:
+                    verified[external][(url, final_url)] = entry
+    return latest_access, verified
 
 
-def coverage(inventory, observations, catalog_matches):
-    verified = defaultdict(list)
-    for entry in observations.values():
-        if entry.get("http_status") == 200 and url_parts(entry.get("final_url")):
-            for external in entry.get("verified_external_ids", []):
-                verified[external].append(entry)
+def coverage(inventory, observations, verified, catalog_matches):
     for policy in sorted(inventory, key=lambda row: (row["provider"], row["external_id"])):
         external = policy["external_id"]
         raw_detail = policy.get("raw_detail_url") or ""
@@ -84,10 +83,11 @@ def coverage(inventory, observations, catalog_matches):
         catalog = [entry for entry in catalog_matches.get(external, [])
                    if entry["provider"] == policy["provider"] and url_parts(entry["url"])]
         candidates = dict.fromkeys(url for url in (detail, application, *(entry["url"] for entry in catalog)) if url)
-        evidence = {url: observations[url] for url in candidates if url in observations}
-        for entry in verified[external]:
-            evidence[entry["collected_url"]] = entry
-        confirmed = next(iter(verified[external]), None)
+        evidence = {(url, observations[url].get("final_url")): observations[url]
+                    for url in candidates if url in observations}
+        matches = verified.get(external, {})
+        evidence.update(matches)
+        confirmed = next(iter(matches.values()), None)
         if public:
             state = "PUBLIC_BODY_CONFIRMED"
         elif confirmed:
@@ -141,7 +141,8 @@ def main():
     for path in args.catalog_matches:
         for entry in json.loads(path.read_text(encoding="utf8")):
             matches[entry["external_id"]].append(entry)
-    ledger = list(coverage(inventory, observation_index(args.observations), matches))
+    observations, verified = observation_index(args.observations)
+    ledger = list(coverage(inventory, observations, verified, matches))
     args.output.mkdir(parents=True, exist_ok=True)
     csv_write(args.output / "all-policies.csv", ledger, ledger[0])
     waiting = [row for row in ledger if row["state"] in {
