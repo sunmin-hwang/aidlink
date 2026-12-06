@@ -65,7 +65,7 @@ public class EligibilityController {
             @Valid @RequestBody EligibilityAnalyzeRequest request
     ) {
         return policyCatalog.findById(policyId)
-                .map(policy -> eligibilityService.analyze(policy, request.profile(), request.effectiveDate()))
+                .map(policy -> eligibilityService.analyzeVerified(policy, request.profile(), request.effectiveDate()))
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Policy not found"));
     }
 }

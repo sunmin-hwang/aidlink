@@ -111,7 +111,7 @@ class BriefingGeneratorTest {
                 .mapToObj(id -> policy(id, PolicyAnalysisStatus.RAW, null, null, "")).toList();
         when(catalog.findPage(any(), any(), anyList(), any(), anyInt(), anyInt(), any()))
                 .thenReturn(new PageResult<>(raw, raw.size(), 0, 100));
-        assertThat(engine.analyze(draft, profile, LocalDate.of(2026, 12, 6)).eligibilityStatus()).isEqualTo(EligibilityStatus.UNKNOWN);
+        assertThat(engine.analyzeVerified(draft, profile, LocalDate.of(2026, 12, 6)).eligibilityStatus()).isEqualTo(EligibilityStatus.UNKNOWN);
         var weekly = new WeeklyBriefingCandidates.Selection(List.of(saved), Map.of(saved.id(), List.of("저장한 정책")), false);
         var report = new BriefingGenerator(catalog, engine).generate(profile, Instant.parse("2026-12-06T00:00:00Z"), weekly);
 

@@ -58,7 +58,7 @@ public class BriefingGenerator {
     }
 
     private BriefingContent.Item item(Policy p, UserProfile profile, LocalDate date,List<String> signals) {
-        var result = eligibility.analyze(p, profile, date);
+        var result = eligibility.analyzeVerified(p, profile, date);
         boolean trusted = p.rule() != null && p.analysisStatus().verifiedForEligibility();
         var status = result.eligibilityStatus();
         var checks = new ArrayList<String>();
