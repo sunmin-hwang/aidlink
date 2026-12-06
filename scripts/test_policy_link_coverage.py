@@ -7,6 +7,37 @@ from policy_link_coverage import coverage, observation_index
 
 
 class SharedPolicySourceTest(unittest.TestCase):
+    def test_browser_evidence_requires_a_verified_body_and_keeps_http_status_unknown(self):
+        url = "https://example.go.kr/notice/42"
+        observed = {"collected_url": url, "final_url": url, "http_status": None,
+                    "checked_at": "2026-12-06T09:00:00+00:00",
+                    "browser_body_verified": True, "link_type": "OFFICIAL_BODY",
+                    "validation_note": "Read the published notice for programme A."}
+        records = [
+            observed | {"verified_external_ids": ["A"]},
+            observed | {"verified_external_ids": ["B"], "browser_body_verified": False},
+            observed | {"verified_external_ids": ["C"], "http_status": 503},
+            observed | {"verified_external_ids": ["D"], "link_type": "APPLICATION_LINK"},
+        ]
+        inventory = [
+            {"id": index, "external_id": external, "name": external, "provider": "Test provider",
+             "source_link_published_usable": False, "lifecycle_status": "SOURCE_REMOVED",
+             "raw_application_url": url}
+            for index, external in enumerate(("A", "B", "C", "D"), 1)
+        ]
+        with tempfile.TemporaryDirectory() as temporary:
+            directory = Path(temporary)
+            for index, entry in enumerate(records):
+                (directory / f"{index:02}.json").write_text(json.dumps(entry), encoding="utf8")
+            latest, verified = observation_index([directory])
+            ledger = list(coverage(inventory, latest, verified, {}))
+
+        self.assertEqual(ledger[0]["state"], "CONFIRMED_OFFICIAL_LINK")
+        browser_receipt, = json.loads(ledger[0]["http_observations"])
+        self.assertIsNone(browser_receipt["http_status"])
+        self.assertIs(browser_receipt["browser_body_verified"], True)
+        self.assertTrue(all(row["state"] == "COLLECTED_PENDING_VERIFICATION" for row in ledger[1:]))
+
     def test_uses_each_policy_evidence_from_a_shared_document(self):
         url = "https://example.go.kr/official-policy.pdf"
         evidence = [

@@ -66,7 +66,18 @@ def observation_index(directories):
                           if key in {"collected_url", "final_url", "http_status",
                                      "checked_at", "sha256", "error"}}
             latest_access[url] = access
-            if entry.get("http_status") == 200 and url_parts(final_url):
+            final_address = url_parts(final_url)
+            browser_verified = (
+                entry.get("http_status") is None
+                and entry.get("browser_body_verified") is True
+                and entry.get("link_type") == "OFFICIAL_BODY"
+                and entry.get("checked_at")
+                and entry.get("validation_note")
+                and not entry.get("error")
+                and final_address
+                and final_address.scheme == "https"
+            )
+            if final_address and (entry.get("http_status") == 200 or browser_verified):
                 for external in external_ids:
                     verified[external][(url, final_url)] = entry
     return latest_access, verified
@@ -112,7 +123,7 @@ def coverage(inventory, observations, verified, catalog_matches):
             "http_observations": json.dumps([
                 {field: entry.get(field) for field in (
                     "collected_url", "final_url", "http_status", "checked_at", "sha256", "error",
-                    "validation_note", "link_type"
+                    "validation_note", "link_type", "browser_body_verified"
                 )} for entry in evidence.values()
             ], ensure_ascii=False) if evidence else "",
         }
