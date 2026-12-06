@@ -1,6 +1,7 @@
 package io.aidlink.policy.link;
 
 import io.aidlink.policy.application.PublicPolicyCache;
+import io.aidlink.policy.application.PublicPolicyLink;
 import org.springframework.context.annotation.Profile;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.ConnectionCallback;
@@ -13,6 +14,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.function.Supplier;
 
 @Service
@@ -23,11 +25,14 @@ public class PolicyLinkService {
     private final JdbcTemplate jdbc;
     private final PolicyLinkInspector inspector;
     private final PublicPolicyCache cache;
+    private final Gov24BrowserReceipts browserReceipts;
 
-    public PolicyLinkService(JdbcTemplate jdbc, PolicyLinkInspector inspector, PublicPolicyCache cache) {
+    public PolicyLinkService(JdbcTemplate jdbc, PolicyLinkInspector inspector, PublicPolicyCache cache,
+                             Gov24BrowserReceipts browserReceipts) {
         this.jdbc = jdbc;
         this.inspector = inspector;
         this.cache = cache;
+        this.browserReceipts = browserReceipts;
     }
 
     public record LinkView(long policyId, String policyName, String provider, String sourceUrl,
@@ -76,13 +81,26 @@ public class PolicyLinkService {
                 ? (policy.verifiedSourceUrl() == null ? policy.sourceUrl() : policy.verifiedSourceUrl())
                 : candidateUrl.trim();
         if (url.length() > 4000) throw new IllegalArgumentException("주소가 너무 깁니다.");
-        LinkCheckResult result = inspector.inspect(url, policy.policyName());
-        recordCheck(id,url,result,Instant.now(),hash);
+        Instant now = Instant.now();
+        if (PublicPolicyLink.isGovernment24BenefitRoute(url)) {
+            var receipt = gov24Receipt(policy, url, now).orElseThrow(() -> new ResponseStatusException(
+                    HttpStatus.CONFLICT, "정책 ID·제공기관·본문이 일치하는 최근 정부24 브라우저 관측이 필요합니다."));
+            var result = new LinkCheckResult(LinkCheckResult.Status.CONTENT_MATCH, url, 200,
+                    "정부24 브라우저 본문 검수 " + receipt.observedAt() + " SHA-256 " + receipt.sha256());
+            recordCheck(id, url, result, receipt.observedAt(), hash);
+        } else {
+            recordCheck(id, url, inspector.inspect(url, policy.policyName()), now, hash);
+        }
         cache.evictAll();
         return get(id);
     }
 
     String policyHash(long id){return jdbc.queryForObject("SELECT "+POLICY_HASH+" FROM policy WHERE id=?",String.class,id);}
+
+    private Optional<Gov24BrowserReceipts.Receipt> gov24Receipt(LinkView policy, String url, Instant now) {
+        String externalId = jdbc.queryForObject("SELECT external_id FROM policy WHERE id=?", String.class, policy.policyId());
+        return browserReceipts.find(externalId, url, policy.policyName(), policy.provider(), now);
+    }
 
     void recordCheck(long id,String url,LinkCheckResult result,Instant now,String hash) {
         LinkView policy=get(id);
@@ -108,6 +126,10 @@ public class PolicyLinkService {
             if (url == null || evidence == null || evidence.trim().length() < 20 || evidence.length() > 4000) {
                 throw new IllegalArgumentException("정책명·제공기관·지원 대상·신청 절차를 확인한 근거를 20자 이상 남겨 주세요.");
             }
+            if (PublicPolicyLink.isGovernment24BenefitRoute(url.trim())
+                    && gov24Receipt(get(id), url.trim(), Instant.now()).isEmpty()) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT, "최근 정부24 브라우저 본문 관측을 찾을 수 없습니다.");
+            }
             int changed = jdbc.update("""
                     UPDATE policy SET verified_source_url = source_link_checked_url, source_link_verified_at = ?,
                         source_link_reviewed_by = ?, source_link_review_evidence = ?, source_link_published_usable = TRUE
@@ -130,8 +152,19 @@ public class PolicyLinkService {
                         AND (source_link_next_check_at IS NULL OR source_link_next_check_at <= now())
                     ORDER BY (verified_source_url IS NOT NULL) DESC, source_link_next_check_at NULLS FIRST, id LIMIT ?
                     """, Long.class, limit);
-            for (long id : ids) inspectAndSave(id, null);
-            return Map.of("checked", ids.size());
+            int checked = 0;
+            for (long id : ids) {
+                LinkView policy = get(id);
+                if (PublicPolicyLink.isGovernment24BenefitRoute(policy.verifiedSourceUrl())
+                        && gov24Receipt(policy, policy.verifiedSourceUrl(), Instant.now()).isEmpty()) {
+                    jdbc.update("UPDATE policy SET source_link_next_check_at = ? WHERE id = ?",
+                            Timestamp.from(Instant.now().plus(Duration.ofDays(1))), id);
+                    continue;
+                }
+                inspectAndSave(id, null);
+                checked++;
+            }
+            return Map.of("checked", checked);
         });
     }
 

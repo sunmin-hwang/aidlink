@@ -1,5 +1,6 @@
 package io.aidlink.policy.infrastructure.jpa;
 
+import io.aidlink.policy.application.PublicPolicyLink;
 import io.aidlink.policy.domain.PolicyAnalysisStatus;
 import io.aidlink.policy.domain.PolicyLifecycleStatus;
 import jakarta.persistence.Column;
@@ -326,15 +327,23 @@ public class PolicyEntity {
     }
 
     public String getApplicationUrl() {
-        return applicationUrl.equals(sourceUrl)
-                ? getSourceUrl() : applicationUrl;
+        if (applicationUrl.equals(sourceUrl)) return getSourceUrl();
+        return PublicPolicyLink.isGovernment24BenefitRoute(applicationUrl)
+                ? "" : applicationUrl;
     }
 
     public String getSourceUrl() {
         if (!sourceLinkPublishedUsable) {
             return "";
         }
-        return verifiedSourceUrl != null ? verifiedSourceUrl : sourceUrl;
+        if (verifiedSourceUrl != null) {
+            if (PublicPolicyLink.isGovernment24BenefitRoute(verifiedSourceUrl)
+                    && !externalId.equals(PublicPolicyLink.government24PolicyId(verifiedSourceUrl))) {
+                return "";
+            }
+            return verifiedSourceUrl;
+        }
+        return PublicPolicyLink.isGovernment24BenefitRoute(sourceUrl) ? "" : sourceUrl;
     }
 
     public Instant getSourceUpdatedAt() {
