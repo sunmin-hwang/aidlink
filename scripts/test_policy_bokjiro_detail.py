@@ -20,3 +20,15 @@ class BokjiroDetailTest(unittest.TestCase):
         self.assertEqual(match["last_modified"], "2026-08-12")
         self.assertIsNone(detail_fields(page, title, "경상남도 고성군", "고성군", district_shared=True))
         self.assertIsNone(detail_fields(page, "다른 정책", "강원특별자치도 고성군", "고성군", district_shared=True))
+
+    def test_full_location_can_identify_issuer_with_short_contact_label(self):
+        page = """<main>
+        <h1>셋째이상 자녀 양육비 지원</h1><p>지자체</p><p>경기도 광주시</p>
+        <p>지원주기</p><p>월</p><p>지원대상</p><p>광주시 주민</p>
+        <p>서비스 내용</p><p>자녀 양육비</p><p>신청방법</p><p>행정복지센터에서 신청</p>
+        <p>전화문의</p><p>광주시청 홈페이지</p><p>031-760-2000</p>
+        </main>""".encode()
+        title = "셋째이상 자녀 양육비 지원"
+        match = detail_fields(page, title, "경기도 광주시", "광주시")
+        self.assertEqual(match["issuer"], "경기도 광주시")
+        self.assertIsNone(detail_fields(page, title, "광주광역시"))

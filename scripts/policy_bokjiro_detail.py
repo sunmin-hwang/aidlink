@@ -22,8 +22,13 @@ def agency_key(value):
 def issuing_body(provider, district, district_shared, location_labels, contacts):
     agency = agency_key(provider)
     direct = next((line for line in contacts if agency_key(line).startswith(agency)), "")
-    if direct or not district or key(district) not in {key(line) for line in location_labels}:
+    if direct:
         return direct
+    location = next((line for line in location_labels if agency_key(line) == agency), "")
+    if location:
+        return location
+    if not district or key(district) not in {key(line) for line in location_labels}:
+        return ""
 
     # Some local pages show only the district name. A shared name needs a province-level signal.
     matches = [line for line in contacts if key(line).startswith(key(district))]
