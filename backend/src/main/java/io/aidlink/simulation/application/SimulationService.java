@@ -30,8 +30,8 @@ public class SimulationService {
     private static final List<SimulationChangeStatus> IMPORTANCE_ORDER = List.of(
             SimulationChangeStatus.NEWLY_ELIGIBLE,
             SimulationChangeStatus.LOST_ELIGIBILITY,
-            SimulationChangeStatus.UNCHANGED_ELIGIBLE,
             SimulationChangeStatus.UNKNOWN_CHANGED,
+            SimulationChangeStatus.UNCHANGED_ELIGIBLE,
             SimulationChangeStatus.UNCHANGED_NOT_ELIGIBLE
     );
 

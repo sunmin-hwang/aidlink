@@ -6,16 +6,27 @@ import { SimulationCard } from "../../components/SimulationCard";
 import { FeedbackState } from "../../components/FeedbackState";
 import { apiFetch, ApiError } from "../../lib/api";
 import { paginationItems } from "../../lib/pagination";
-import { REGION_OPTIONS, simulationChangeLabel } from "../../lib/policy-display";
+import { REGION_OPTIONS, conditionValueLabel, simulationChangeLabel } from "../../lib/policy-display";
 import { loadProfile, saveProfile } from "../../lib/profile-storage";
 import { simulationChanges, simulationInputError, type SimulationDraft } from "../../lib/simulation-input";
 import { initialSimulationFilters as initialFilters, readSimulationHistory, saveSimulationHistory, type SimulationFilters, type SimulationHistory } from "../../lib/simulation-history";
 import type { SimulationChangeStatus, SimulationResult, SimulationSort, UserProfile } from "../../lib/types";
 
-const changeStatuses: SimulationChangeStatus[] = ["NEWLY_ELIGIBLE", "LOST_ELIGIBILITY", "UNCHANGED_ELIGIBLE", "UNKNOWN_CHANGED", "UNCHANGED_NOT_ELIGIBLE"];
+const changeStatuses: SimulationChangeStatus[] = ["NEWLY_ELIGIBLE", "LOST_ELIGIBILITY", "UNKNOWN_CHANGED", "UNCHANGED_ELIGIBLE", "UNCHANGED_NOT_ELIGIBLE"];
 const sortOptions: Array<{ value: SimulationSort; label: string }> = [{ value: "importance", label: "변화 중요도순" }, { value: "name", label: "정책명 가나다순" }];
 type SimulationError = { kind: "profile" | "comparison" | "session"; message: string };
 const initialDraft: SimulationDraft = { event: "EMPLOYMENT", income: "2500000", weeklyHours: "40", region: "SEOUL" };
+const comparedProfileFields = [
+  { key: "employmentStatus", field: "EMPLOYMENT", label: "취업 상태" },
+  { key: "personalMonthlyIncome", field: "PERSONAL_INCOME", label: "월 개인소득" },
+  { key: "weeklyWorkHours", field: "WEEKLY_WORK_HOURS", label: "주당 근로시간" },
+  { key: "regionCode", field: "REGION", label: "거주지역" },
+  { key: "housingType", field: "HOUSING_TYPE", label: "주거 형태" },
+  { key: "householdType", field: "HOUSEHOLD_TYPE", label: "가구 형태" },
+  { key: "maritalStatus", field: "MARITAL_STATUS", label: "혼인 상태" },
+  { key: "householdSize", field: "HOUSEHOLD_SIZE", label: "가구원 수" },
+  { key: "childrenCount", field: "CHILDREN_COUNT", label: "자녀 수" },
+] as const satisfies readonly { key: keyof UserProfile; field: string; label: string }[];
 
 export default function SimulationPage() {
   const [profile, setProfile] = useState<UserProfile | null>(null);
@@ -128,9 +139,8 @@ export default function SimulationPage() {
   }
 
   const blocked = profileState !== "ready" || !profile || loading || error?.kind === "session";
-  const changedAssumption = draft.event === "INDEPENDENCE" ? "1인 가구 · 임차 거주"
-    : draft.event === "MARRIAGE" ? "기혼 · 부부 가구 · 가구원 2명"
-    : draft.event === "CHILDBIRTH" ? `기혼 · 자녀 ${(profile?.childrenCount ?? 0) + 1}명` : null;
+  const changes = profile && !simulationInputError(draft) ? simulationChanges(draft, profile) : null;
+  const changedFields = comparedProfileFields.filter(({ key }) => changes?.[key] != null && profile?.[key] !== changes[key]);
 
   return <main className="page-shell shell simulation-page">
     <header className="page-heading heading-with-action">
@@ -153,8 +163,18 @@ export default function SimulationPage() {
             {(draft.event === "EMPLOYMENT" || draft.event === "INCOME") && <label>변경 후 월 개인소득 <span className="field-unit">원</span><input required min="0" step="1" inputMode="numeric" type="number" value={draft.income} aria-invalid={inputError ? true : undefined} aria-describedby={inputError ? "simulation-input-error" : undefined} onChange={(event) => updateDraft("income", event.target.value)} /></label>}
             {draft.event === "EMPLOYMENT" && <label>변경 후 주당 근로시간 <span className="field-unit">시간</span><input required min="0" max="168" step="1" inputMode="numeric" type="number" value={draft.weeklyHours} aria-invalid={inputError ? true : undefined} aria-describedby={inputError ? "simulation-input-error" : undefined} onChange={(event) => updateDraft("weeklyHours", event.target.value)} /></label>}
             {draft.event === "INDEPENDENCE" && <label>변경 후 거주지역<select value={draft.region} onChange={(event) => updateDraft("region", event.target.value as SimulationDraft["region"])}>{REGION_OPTIONS.map(option => <option value={option.value} key={option.value}>{option.label}</option>)}</select></label>}
-            {changedAssumption && <p className="simulation-assumption">{changedAssumption}</p>}
           </fieldset>
+          {changes && <section className="simulation-profile-changes" aria-labelledby="simulation-profile-changes-heading">
+            <h3 id="simulation-profile-changes-heading">비교할 프로필 항목</h3>
+            {changedFields.length ? <table>
+              <thead><tr><td /><th scope="col">변경 전</th><th scope="col">변경 후</th></tr></thead>
+              <tbody>{changedFields.map(({ key, field, label }) => <tr key={key}>
+                <th scope="row">{label}</th>
+                <td>{conditionValueLabel(field, profile?.[key])}</td>
+                <td>{conditionValueLabel(field, changes[key])}</td>
+              </tr>)}</tbody>
+            </table> : <p>현재 프로필과 비교해 달라지는 입력값이 없습니다.</p>}
+          </section>}
           {inputError && <p className="error" id="simulation-input-error" role="alert">{inputError}</p>}
           <button className="primary" disabled={Boolean(blocked)} type="submit">{loading ? "비교 중…" : hasCompared ? "다시 비교" : "변경 전후 비교"}</button>
         </form>
