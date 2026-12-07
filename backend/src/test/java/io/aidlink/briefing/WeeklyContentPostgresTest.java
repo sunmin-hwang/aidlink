@@ -71,4 +71,12 @@ class WeeklyContentPostgresTest {
         for(int version:List.of(1,2))jdbc.update("INSERT INTO policy_rule_version(policy_id,version,rule_json,effective_from) VALUES(?,?,'{}',?)",id,version,Timestamp.from(now.minus(Duration.ofDays(version==1?20:1))));
         assertThat(candidates.load(userId,"SEOUL",now).signals()).doesNotContainKey(id);
     }
+    @Test void sourceWhitespaceEditsAreNotAConditionChange() {
+        long id = policy("-formatting-only", "SEOUL");
+        raw(id, -20, "{\"target\":\"만40세 이상\\n서울시민\",\"deadline\":\"상시접수\"}");
+        raw(id, -1, "{\"target\":\"만 40세 이상 서울시민\",\"deadline\":\"상시 접수\"}");
+        var result = candidates.load(userId, "SEOUL", now);
+        assertThat(result.signals()).doesNotContainKey(id);
+        assertThat(result.changes()).doesNotContainKey(id);
+    }
 }

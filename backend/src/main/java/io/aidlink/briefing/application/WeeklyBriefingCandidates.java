@@ -53,14 +53,15 @@ public class WeeklyBriefingCandidates {
               ORDER BY policy_id,effective_from DESC
             ), events AS (
               SELECT policy_id,bool_or(revision=1 AND collected_at>?) AS fresh,
-                bool_or(revision>1 AND collected_at>? AND conditions IS DISTINCT FROM previous) AS changed,
                 max(collected_at) AS last_change
               FROM history GROUP BY policy_id
             ), source_changes AS (
               SELECT DISTINCT ON (policy_id,source,field.position) policy_id,source,collected_at,field.position,
                 field.label,previous->>field.position AS before,conditions->>field.position AS after
               FROM history CROSS JOIN (VALUES (0,'지원 대상'),(1,'선정 기준'),(2,'신청 기한')) AS field(position,label)
-              WHERE revision>1 AND collected_at>? AND conditions->>field.position IS DISTINCT FROM previous->>field.position
+              WHERE revision>1 AND collected_at>?
+                AND regexp_replace(conditions->>field.position,'[[:space:]]+','','g')
+                    IS DISTINCT FROM regexp_replace(previous->>field.position,'[[:space:]]+','','g')
               ORDER BY policy_id,source,field.position,revision DESC
             ), source_details AS (
               SELECT policy_id,array_agg(concat(
@@ -71,7 +72,7 @@ public class WeeklyBriefingCandidates {
               FROM source_changes GROUP BY policy_id
             )
             SELECT p.id,(b.policy_id IS NOT NULL) AS saved,coalesce(e.fresh,false) AS fresh,
-              (coalesce(e.changed,false) OR rc.policy_id IS NOT NULL) AS changed,sd.details,
+              (sd.policy_id IS NOT NULL OR rc.policy_id IS NOT NULL) AS changed,sd.details,
               to_char(rc.effective_from AT TIME ZONE 'Asia/Seoul','YYYY-MM-DD') AS rule_date,
               rc.previous::text AS before_rule,rc.rule_json::text AS after_rule
             FROM policy p LEFT JOIN events e ON e.policy_id=p.id
@@ -79,7 +80,7 @@ public class WeeklyBriefingCandidates {
             LEFT JOIN source_details sd ON sd.policy_id=p.id
             LEFT JOIN policy_bookmark b ON b.policy_id=p.id AND b.user_id=?
             WHERE p.lifecycle_status='ACTIVE' AND (b.policy_id IS NOT NULL OR
-              ((CAST(? AS text) IS NULL OR p.region_code IN (?, 'NATIONWIDE')) AND (e.fresh OR e.changed OR rc.policy_id IS NOT NULL)))
+              ((CAST(? AS text) IS NULL OR p.region_code IN (?, 'NATIONWIDE')) AND (e.fresh OR sd.policy_id IS NOT NULL OR rc.policy_id IS NOT NULL)))
             ORDER BY saved DESC,changed DESC,fresh DESC,e.last_change DESC NULLS LAST,p.id LIMIT 301
             """,(rs,n)-> {
                 var details = rs.getArray("details");
@@ -88,7 +89,7 @@ public class WeeklyBriefingCandidates {
                         rs.getString("rule_date"),rs.getString("before_rule"),rs.getString("after_rule"));
             },
             region,region,userId,Timestamp.from(now),Timestamp.from(now),Timestamp.from(since),
-            Timestamp.from(since),Timestamp.from(since),Timestamp.from(since),userId,region,region);
+            Timestamp.from(since),Timestamp.from(since),userId,region,region);
         var policies=new ArrayList<Policy>();var signals=new LinkedHashMap<Long,List<String>>();
         var changes = new LinkedHashMap<Long,List<String>>();
         for(var row:rows.stream().limit(300).toList()) {
