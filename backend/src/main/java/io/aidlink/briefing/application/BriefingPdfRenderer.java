@@ -1,5 +1,6 @@
 package io.aidlink.briefing.application;
 
+import io.aidlink.eligibility.domain.EligibilityStatus;
 import org.apache.pdfbox.pdmodel.*;
 import org.apache.pdfbox.pdmodel.common.PDRectangle;
 import org.apache.pdfbox.pdmodel.font.PDType0Font;
@@ -29,8 +30,17 @@ public class BriefingPdfRenderer {
             doc.save(out);return out.toByteArray();
         } catch(IOException exception) {throw new IllegalStateException("PDF를 생성하지 못했습니다. 잠시 후 다시 시도해 주세요.",exception);}
     }
-    private static String status(String value) {return switch(value) {case "ELIGIBLE"->"조건 충족 가능성";case "NEAR_MISS"->"부족 조건 확인";default->"추가 확인 필요";};}
-    private static Color tone(String value) {return switch(value) {case "ELIGIBLE"->GREEN;case "NEAR_MISS"->AMBER;default->PALE;};}
+    private static String status(EligibilityStatus value) {
+        return switch (value) {
+            case ELIGIBLE -> "조건 충족 가능성";
+            case NEAR_MISS -> "부족 조건 확인";
+            case UNKNOWN -> "추가 확인 필요";
+            case NOT_ELIGIBLE -> "현재 신청 어려움";
+        };
+    }
+    private static Color tone(EligibilityStatus value) {
+        return switch (value) { case ELIGIBLE -> GREEN; case NEAR_MISS -> AMBER; case UNKNOWN -> PALE; case NOT_ELIGIBLE -> LINE; };
+    }
     private record Row(String text,float size,float height,Color color,Color background,String uri) { }
     private static final class Writer {
         static final float M=44,W=PDRectangle.A4.getWidth()-M*2,BOTTOM=58,CARD_WIDTH=W-36;
@@ -99,11 +109,18 @@ public class BriefingPdfRenderer {
             draw("맞춤 정책 브리핑",M+24,y-77,28,Color.WHITE);
             draw("평가 기준일 "+date+"   |   "+region(content.regionCode()),M+24,y-112,10,Color.WHITE);y-=166;
             draw("이번 브리핑",M,y,14,INK);draw("수록 "+content.items().size()+"건 / 검토 "+content.evaluatedCount()+"건",M+W-165,y,10,MUTED);y-=20;
-            int eligible=(int)content.items().stream().filter(i->i.status().name().equals("ELIGIBLE")).count();
-            int near=(int)content.items().stream().filter(i->i.status().name().equals("NEAR_MISS")).count();
-            String[] labels={"조건 충족 가능성","부족 조건 확인","추가 확인 필요"};int[] counts={eligible,near,content.items().size()-eligible-near};Color[] colors={GREEN,AMBER,PALE};
-            float tile=(W-20)/3;
-            for(int i=0;i<3;i++){float x=M+i*(tile+10);rect(x,y,tile,80,colors[i]);draw(String.valueOf(counts[i]),x+16,y-34,25,INK);draw(labels[i],x+16,y-62,10,INK);}y-=108;
+            var statuses = List.of(EligibilityStatus.ELIGIBLE, EligibilityStatus.NEAR_MISS,
+                    EligibilityStatus.UNKNOWN, EligibilityStatus.NOT_ELIGIBLE);
+            float tile = (W - 10 * (statuses.size() - 1)) / statuses.size();
+            for (int i = 0; i < statuses.size(); i++) {
+                var state = statuses.get(i);
+                long count = content.items().stream().filter(item -> item.status() == state).count();
+                float x = M + i * (tile + 10);
+                rect(x, y, tile, 80, tone(state));
+                draw(String.valueOf(count), x + 12, y - 34, 25, INK);
+                draw(status(state), x + 12, y - 62, 10, INK);
+            }
+            y -= 108;
             if(content.items().isEmpty()) {
                 y=paragraph("이번 브리핑에 담을 정책이 없습니다.",M,y,16,W,INK)-12;
                 y=paragraph("프로필을 확인하거나 정책 검색에서 다른 지원을 살펴보세요.",M,y,11,W,MUTED)-20;
@@ -114,7 +131,7 @@ public class BriefingPdfRenderer {
                     var titles=wrap(item.name(),11,W-165);float height=Math.max(52,Math.min(2,titles.size())*17+19);
                     rect(M,y,W,height,n%2==0?CHECK:Color.WHITE);draw(String.format("%02d",++n),M+12,y-24,11,BLUE);
                     for(int j=0;j<Math.min(2,titles.size());j++)draw(titles.get(j)+(j==1&&titles.size()>2?" …":""),M+42,y-22-j*17,11,INK);
-                    draw(status(item.status().name()),M+W-115,y-23,9,MUTED);y-=height;
+                    draw(status(item.status()),M+W-115,y-23,9,MUTED);y-=height;
                 }
                 y-=24;
             }
@@ -129,7 +146,7 @@ public class BriefingPdfRenderer {
         void gap(List<Row> rows,float height){rows.add(new Row("",0,height,INK,null,null));}
         void card(BriefingContent.Item item,int number)throws IOException {
             var rows=new ArrayList<Row>();
-            add(rows,String.format("%02d",number)+"  "+item.category()+"   |   "+status(item.status().name()),10,INK,tone(item.status().name()),null);gap(rows,12);
+            add(rows,String.format("%02d",number)+"  "+item.category()+"   |   "+status(item.status()),10,INK,tone(item.status()),null);gap(rows,12);
             add(rows,item.name(),17,INK,null,null);gap(rows,7);add(rows,item.provider(),10,MUTED,null,null);gap(rows,13);
             add(rows,item.reason().replace("현재 구조화된 자격조건","확인된 자격조건"),10.5f,INK,null,null);gap(rows,12);
             if(!item.checkConditions().isEmpty()) {

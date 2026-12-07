@@ -74,7 +74,7 @@ class PolicyPeriodPostgresIntegrationTest {
         assertThat(jdbc.queryForObject("SELECT jsonb_array_length(application_period_review_history) FROM policy WHERE id=?",Integer.class,id)).isEqualTo(1);
         // A later, different API schedule is retained as source data and requires re-review.
         var collected=policies.findById(id).orElseThrow();
-        collected.update("기간검증 MAIN","시험기관","교육","SEOUL","설명","대상","지원",null,null,"신청기한: 2099.10.07~2099.10.25","서류","https://apply.or.kr",URL,PolicyAnalysisStatus.RAW,null);
+        collected.updateFromSource("기간검증 MAIN","시험기관","교육","SEOUL","설명","대상","지원",null,null,"신청기한: 2099.10.07~2099.10.25","서류","https://apply.or.kr",URL,null);
         policies.saveAndFlush(collected);
         assertThat(service.get(id).end()).isEqualTo(LocalDate.of(2099,10,20));
         assertThat(service.get(id).period().reviewRequired()).isTrue();

@@ -90,6 +90,38 @@ class BriefingGeneratorTest {
         assertThat(generator.generate(UserProfileService.emptyProfile(),Instant.now()).items().getFirst().status()).isEqualTo(EligibilityStatus.UNKNOWN);
     }
 
+    @Test void reportsFourStatusesAndKeepsOneSavedMismatchAheadOfGenericUnknowns() {
+        var catalog = mock(EligibilityPolicyCatalog.class);
+        var engine = new EligibilityService(new RuleEngine(new ConditionValueResolver()),
+                new NearMissClassifier(), mock(AidLinkMetrics.class));
+        var profile = new io.aidlink.user.domain.UserProfile(LocalDate.of(2000, 1, 1), "SEOUL", null, null,
+                java.math.BigDecimal.valueOf(3000), null, null, null, 1, null, null, null, null, null, null, null, null, null);
+        var age = new ConditionRule(ConditionField.AGE, Operator.GTE, List.of("19"), "만 19세 이상");
+        var city = new ConditionRule(ConditionField.REGION, Operator.EQ, List.of("SEOUL"), "서울 거주");
+        var household = new ConditionRule(ConditionField.HOUSEHOLD_SIZE, Operator.EQ, List.of("1"), "1인 가구");
+        var income = new ConditionRule(ConditionField.PERSONAL_INCOME, Operator.LTE, List.of("2000"), "소득 기준");
+        var mismatch = new ConditionRule(ConditionField.AGE, Operator.GTE, List.of("65"), "만 65세 이상");
+        var eligible = policy(1, PolicyAnalysisStatus.HUMAN_VERIFIED, age, null, "");
+        var near = policy(2, PolicyAnalysisStatus.HUMAN_VERIFIED, new AndRule(List.of(age, city, household, income)), null, "");
+        var saved = policy(3, PolicyAnalysisStatus.HUMAN_VERIFIED, mismatch, null, "");
+        var unsaved = policy(4, PolicyAnalysisStatus.HUMAN_VERIFIED, mismatch, null, "");
+        var draft = policy(5, PolicyAnalysisStatus.REVIEW_REQUIRED, age, null, "");
+        when(catalog.findWithRules(any(), any())).thenReturn(List.of(eligible, near, saved, unsaved, draft));
+        var raw = java.util.stream.LongStream.rangeClosed(10, 15)
+                .mapToObj(id -> policy(id, PolicyAnalysisStatus.RAW, null, null, "")).toList();
+        when(catalog.findPage(any(), any(), anyList(), any(), anyInt(), anyInt(), any()))
+                .thenReturn(new PageResult<>(raw, raw.size(), 0, 100));
+        assertThat(engine.analyzeVerified(draft, profile, LocalDate.of(2026, 12, 6)).eligibilityStatus()).isEqualTo(EligibilityStatus.UNKNOWN);
+        var weekly = new WeeklyBriefingCandidates.Selection(List.of(saved), Map.of(saved.id(), List.of("저장한 정책")), false);
+        var report = new BriefingGenerator(catalog, engine).generate(profile, Instant.parse("2026-12-06T00:00:00Z"), weekly);
+
+        assertThat(report.items()).extracting(BriefingContent.Item::status).containsExactly(
+                EligibilityStatus.ELIGIBLE, EligibilityStatus.NEAR_MISS, EligibilityStatus.UNKNOWN,
+                EligibilityStatus.UNKNOWN, EligibilityStatus.NOT_ELIGIBLE);
+        assertThat(report.items().getLast().policyId()).isEqualTo(saved.id());
+        assertThat(report.items()).extracting(BriefingContent.Item::policyId).doesNotContain(unsaved.id());
+    }
+
     private Policy policy(long id,PolicyAnalysisStatus status,RuleNode rule,LocalDate end,String source) {
         return new Policy(id,"BRIEFING-TEST:"+id,"정책"+id,"기관","주거","SEOUL","설명","대상","지원",null,end,"온라인 신청","서류","https://agency.go.kr/apply",source,null,status,rule);
     }

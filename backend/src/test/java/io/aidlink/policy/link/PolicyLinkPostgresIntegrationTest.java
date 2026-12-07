@@ -55,8 +55,8 @@ class PolicyLinkPostgresIntegrationTest {
                         .content("{\"url\":\"" + URL + "\",\"evidence\":\"제공기관과 정책명, 청년 지원 대상 및 방문 신청 절차의 본문 일치를 확인했습니다.\"}"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.verifiedSourceUrl").value(URL)).andExpect(jsonPath("$.reviewedBy").value("reviewer"));
         PolicyEntity collected = policies.findById(id).orElseThrow();
-        collected.update("청년 월세 지원", "시험 제공기관", "주거", "SEOUL", "새 설명", "청년", "지원", null, null,
-                "방문", "신청서", "https://apply.or.kr/start", "https://www.gov.kr/changed-api-source", PolicyAnalysisStatus.RAW, null);
+        collected.updateFromSource("청년 월세 지원", "시험 제공기관", "주거", "SEOUL", "새 설명", "청년", "지원", null, null,
+                "방문", "신청서", "https://apply.or.kr/start", "https://www.gov.kr/changed-api-source",null);
         policies.saveAndFlush(collected);
         assertThat(policies.findById(id).orElseThrow().getSourceUrl()).isEqualTo(URL);
         assertThat(service.get(id).sourceUrl()).endsWith("changed-api-source");

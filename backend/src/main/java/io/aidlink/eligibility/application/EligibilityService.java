@@ -34,6 +34,14 @@ public class EligibilityService {
     }
 
     public EligibilityAnalysis analyze(Policy policy, UserProfile profile, LocalDate evaluationDate) {
+        return analyze(policy, profile, evaluationDate, false);
+    }
+
+    public EligibilityAnalysis analyzeVerified(Policy policy, UserProfile profile, LocalDate evaluationDate) {
+        return analyze(policy, profile, evaluationDate, true);
+    }
+
+    private EligibilityAnalysis analyze(Policy policy, UserProfile profile, LocalDate evaluationDate, boolean verifiedOnly) {
         long startedAt = System.nanoTime();
         EligibilityAnalysis analysis;
         if (policy.rule() == null) {
@@ -50,7 +58,9 @@ public class EligibilityService {
                     new RuleEvaluation(EvaluationStatus.UNKNOWN, List.of(unknown), List.of()));
         } else {
             RuleEvaluation evaluation = ruleEngine.evaluate(policy.rule(), profile, evaluationDate);
-            analysis = createAnalysis(policy, nearMissClassifier.classify(evaluation), evaluation);
+            var status = verifiedOnly && !policy.analysisStatus().verifiedForEligibility()
+                    ? EligibilityStatus.UNKNOWN : nearMissClassifier.classify(evaluation);
+            analysis = createAnalysis(policy, status, evaluation);
         }
         metrics.recordEligibility(
                 analysis.eligibilityStatus(),

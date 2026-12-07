@@ -15,6 +15,7 @@ public class ConditionValueResolver {
             case AGE -> profile.birthDate() == null
                     ? null
                     : Period.between(profile.birthDate(), evaluationDate).getYears();
+            case BIRTH_YEAR -> profile.birthDate() == null ? null : profile.birthDate().getYear();
             case REGION -> profile.regionCode();
             case PERSONAL_INCOME -> profile.personalMonthlyIncome();
             case HOUSEHOLD_INCOME -> profile.householdMonthlyIncome();

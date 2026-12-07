@@ -73,7 +73,7 @@ public class RuleEngine {
                 actualValue,
                 status,
                 rule.description(),
-                messageFor(status)
+                messageFor(rule.field(), status)
         );
         List<ConditionEvaluation> blockers = status == EvaluationStatus.FAIL ? List.of(result) : List.of();
         return new NodeEvaluation(status, List.of(result), blockers, List.of(result));
@@ -176,11 +176,13 @@ public class RuleEngine {
         return value instanceof Enum<?> enumValue ? enumValue.name() : value.toString();
     }
 
-    private String messageFor(EvaluationStatus status) {
+    private String messageFor(ConditionField field, EvaluationStatus status) {
         return switch (status) {
             case PASS -> "현재 입력값이 조건을 충족합니다.";
             case FAIL -> "현재 입력값이 조건을 충족하지 않습니다.";
-            case UNKNOWN -> "판정에 필요한 정보가 없거나 자동 판정할 수 없습니다.";
+            case UNKNOWN -> field == ConditionField.MANUAL_REVIEW
+                    ? "공식 안내 또는 담당 기관에서 확인해 주세요."
+                    : "이 조건을 비교하려면 프로필에 해당 정보가 필요합니다.";
         };
     }
 

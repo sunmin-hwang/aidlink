@@ -2,6 +2,7 @@ package io.aidlink.eligibility.domain;
 
 public enum ConditionField {
     AGE,
+    BIRTH_YEAR,
     REGION,
     PERSONAL_INCOME,
     HOUSEHOLD_INCOME,

@@ -4,6 +4,7 @@ import jakarta.persistence.*;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.util.Objects;
 
 @Embeddable
 public class PolicySchedule {
@@ -26,10 +27,15 @@ public class PolicySchedule {
     @Column(name="application_period_review_evidence", columnDefinition="text") private String evidence;
     @Column(name="application_period_review_required", nullable=false) private boolean reviewRequired;
 
-    public ApplicationWindow source(String method, LocalDate start, LocalDate end) {
+    public SourceUpdate source(String method, LocalDate start, LocalDate end) {
         ApplicationWindow parsed = ApplicationPeriodParser.fromSource(method, start, end);
         String nextRaw = ApplicationPeriodParser.sourceText(method);
-        if (verifiedAt != null && !raw.equals(nextRaw)) {
+        boolean changed = !raw.equals(nextRaw)
+                || !Objects.equals(sourceStart, parsed.start())
+                || !Objects.equals(sourceEnd, parsed.end())
+                || !Objects.equals(sourceStartTime, parsed.startTime())
+                || !Objects.equals(sourceEndTime, parsed.endTime());
+        if (verifiedAt != null && changed) {
             reviewRequired = !parsed.equals(new ApplicationWindow(ApplicationWindow.Kind.FIXED, verifiedStart, verifiedEnd, verifiedStartTime, verifiedEndTime));
         }
         raw = nextRaw;
@@ -38,8 +44,10 @@ public class PolicySchedule {
         ApplicationWindow effective = verifiedAt == null ? parsed
                 : new ApplicationWindow(ApplicationWindow.Kind.FIXED, verifiedStart, verifiedEnd, verifiedStartTime, verifiedEndTime);
         kind = effective.kind(); startTime = effective.startTime(); endTime = effective.endTime();
-        return effective;
+        return new SourceUpdate(effective, changed);
     }
+
+    public record SourceUpdate(ApplicationWindow window, boolean changed) { }
 
     public ApplicationWindow verify(String text, String url, String reason, String actor, Instant now) {
         ApplicationWindow value = ApplicationPeriodParser.parse(text);

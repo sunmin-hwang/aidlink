@@ -22,6 +22,7 @@ import jakarta.persistence.Table;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.util.Objects;
 
 @Entity
 @Table(name = "policy")
@@ -152,14 +153,15 @@ public class PolicyEntity {
             Instant sourceUpdatedAt
     ) {
         this.externalId = externalId;
-        update(
+        this.analysisStatus = analysisStatus;
+        updateFromSource(
                 name, provider, category, regionCode, description, targetDescription,
                 supportContent, applicationStart, applicationEnd, applicationMethod,
-                requiredDocuments, applicationUrl, sourceUrl, analysisStatus, sourceUpdatedAt
+                requiredDocuments, applicationUrl, sourceUrl, sourceUpdatedAt
         );
     }
 
-    public void update(
+    public boolean updateFromSource(
             String name,
             String provider,
             String category,
@@ -173,9 +175,21 @@ public class PolicyEntity {
             String requiredDocuments,
             String applicationUrl,
             String sourceUrl,
-            PolicyAnalysisStatus analysisStatus,
             Instant sourceUpdatedAt
     ) {
+        PolicySchedule.SourceUpdate period = schedule.source(applicationMethod, applicationStart, applicationEnd);
+        boolean changed = period.changed()
+                || !Objects.equals(this.name, name)
+                || !Objects.equals(this.provider, provider)
+                || !Objects.equals(this.category, category)
+                || !Objects.equals(this.regionCode, regionCode)
+                || !Objects.equals(this.description, description)
+                || !Objects.equals(this.targetDescription, targetDescription)
+                || !Objects.equals(this.supportContent, supportContent)
+                || !Objects.equals(this.applicationMethod, applicationMethod)
+                || !Objects.equals(this.requiredDocuments, requiredDocuments)
+                || !Objects.equals(this.applicationUrl, applicationUrl)
+                || !Objects.equals(this.sourceUrl, sourceUrl);
         this.name = name;
         this.provider = provider;
         this.category = category;
@@ -183,16 +197,16 @@ public class PolicyEntity {
         this.description = description;
         this.targetDescription = targetDescription;
         this.supportContent = supportContent;
-        ApplicationWindow window = schedule.source(applicationMethod, applicationStart, applicationEnd);
+        ApplicationWindow window = period.window();
         this.applicationStart = window.start();
         this.applicationEnd = window.end();
         this.applicationMethod = applicationMethod;
         this.requiredDocuments = requiredDocuments;
         this.applicationUrl = applicationUrl;
         this.sourceUrl = sourceUrl;
-        this.analysisStatus = analysisStatus;
         this.sourceUpdatedAt = sourceUpdatedAt;
         refreshPeriodLifecycle();
+        return changed;
     }
 
     public boolean markSeen(Instant seenAt) {

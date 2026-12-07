@@ -46,7 +46,7 @@ public class EligibilityAnalysisQueryService {
                 .stream()
                 .map(policy -> new AnalyzedPolicy(
                         policy,
-                        eligibilityService.analyze(policy, profile, evaluationDate)
+                        eligibilityService.analyzeVerified(policy, profile, evaluationDate)
                 ))
                 .toList();
         long noRuleCount = policyCatalog.countWithoutRules(
@@ -275,7 +275,7 @@ public class EligibilityAnalysisQueryService {
             long offset = Math.max(start, cursor) - cursor;
             int limit = Math.toIntExact(Math.min(end, segmentEnd) - Math.max(start, cursor));
             fetchNoRuleRange(criteria, offset, limit).stream()
-                    .map(policy -> eligibilityService.analyze(
+                    .map(policy -> eligibilityService.analyzeVerified(
                             policy,
                             profile,
                             evaluationDate
@@ -345,7 +345,7 @@ public class EligibilityAnalysisQueryService {
         EligibilityAnalysis existing = analysesById.get(policy.id());
         return existing != null
                 ? existing
-                : eligibilityService.analyze(policy, profile, evaluationDate);
+                : eligibilityService.analyzeVerified(policy, profile, evaluationDate);
     }
 
     private int effectivePage(int requestedPage, long totalElements, int size) {
