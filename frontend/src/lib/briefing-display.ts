@@ -1,8 +1,17 @@
 import type { Policy } from "./types";
 
 export type BriefingSummary = { id: string; status: "COMPLETED" | "FAILED"; createdAt: string };
+type BriefingApplicationDetails = {
+  matches: string[];
+  changes: string[];
+  selectionSignals: string[];
+  target: string | null;
+  method: string | null;
+  documents: string | null;
+};
 export type BriefingItem = Pick<Policy, "applicationStart" | "applicationEnd" | "applicationPeriod" | "sourceUrl" | "applicationUrl">
-  & { policyId: number; name: string; provider: string; category: string; status: string; reason: string; checkConditions: string[] };
+  & { policyId: number; name: string; provider: string; category: string; status: string; reason: string; checkConditions: string[];
+      applicationDetails?: BriefingApplicationDetails | null };
 export type BriefingReport = BriefingSummary & { pdfFilename?: string; failureMessage: string | null; content: null | {
   evaluationDate: string; regionCode: string | null; evaluatedCount: number;
   candidateLimitReached: boolean; guidance: string; items: BriefingItem[];

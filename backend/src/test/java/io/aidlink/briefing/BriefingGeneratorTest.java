@@ -73,7 +73,14 @@ class BriefingGeneratorTest {
         assertThat(content.items()).extracting(BriefingContent.Item::policyId).containsExactly(2L,1L);
         assertThat(content.items().getFirst().status()).isEqualTo(EligibilityStatus.ELIGIBLE);
         assertThat(content.items().getFirst().checkConditions()).isEmpty();
+        var details = content.items().getFirst().applicationDetails();
+        assertThat(details.matches()).containsExactly("서울 거주");
+        assertThat(details.target()).isEqualTo("대상");
+        assertThat(details.support()).isEqualTo("지원");
+        assertThat(details.method()).isEqualTo("온라인 신청");
+        assertThat(details.documents()).isEqualTo("서류");
         assertThat(content.items().getLast().status()).isEqualTo(EligibilityStatus.UNKNOWN);
+        assertThat(content.items().getLast().applicationDetails().matches()).isEmpty();
         assertThat(content.items().getLast().sourceUrl()).isEmpty();
         assertThat(content.items().getLast().checkConditions()).isNotEmpty();
     }

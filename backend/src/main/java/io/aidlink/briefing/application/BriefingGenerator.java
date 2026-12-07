@@ -12,6 +12,8 @@ import java.util.*;
 
 @Component
 public class BriefingGenerator {
+    static final String CONDITIONS_CHANGED = "최근 7일 대상·신청 조건 변경 감지";
+    static final String UNKNOWN_APPLICATION_DATES = "확정된 신청기간이 없습니다. 공식 공고를 확인해 주세요.";
     private final EligibilityPolicyCatalog policies;
     private final EligibilityService eligibility;
 
@@ -52,9 +54,34 @@ public class BriefingGenerator {
             ranked.stream().skip(5).filter(item -> item.status() == EligibilityStatus.NOT_ELIGIBLE).findFirst()
                     .ifPresent(savedMismatch -> items.set(4, savedMismatch));
         }
+        var detailedItems = items.stream()
+                .map(item -> withApplicationDetails(item, candidates.get(item.policyId()), profile,
+                        localNow.toLocalDate(), weekly.signals().getOrDefault(item.policyId(), List.of()),
+                        weekly.changes().getOrDefault(item.policyId(), List.of())))
+                .toList();
         return new BriefingContent(localNow.toLocalDate(), profile.regionCode(), available.size(),
                 weekly.limited() || unstructured.totalElements() > unstructured.content().size(),
-                "저장한 프로필·저장 정책과 최근 7일 수집 이력 기준으로 선별한 최대 5개 정책입니다. 신규 수집은 제도 신설을 뜻하지 않습니다. 최종 자격과 접수 일정은 공식 기관에서 확인해 주세요.", items);
+                "저장한 프로필·저장 정책과 최근 7일 수집 이력 기준으로 선별한 최대 5개 정책입니다. 신규 수집은 제도 신설을 뜻하지 않습니다. 최종 자격과 접수 일정은 공식 기관에서 확인해 주세요.", detailedItems);
+    }
+
+    private BriefingContent.Item withApplicationDetails(BriefingContent.Item item, Policy policy,
+                                                        UserProfile profile, LocalDate date, List<String> signals,
+                                                        List<String> changes) {
+        boolean trusted = policy.rule() != null && policy.analysisStatus().verifiedForEligibility();
+        var matches = trusted ? eligibility.relevantConditions(policy, profile, date).stream()
+                .filter(condition -> condition.status() == EvaluationStatus.PASS)
+                .map(ConditionEvaluation::description)
+                .filter(Objects::nonNull).map(String::strip).filter(description -> !description.isEmpty())
+                .distinct().toList() : List.<String>of();
+        var selectionSignals = new ArrayList<>(signals);
+        if (!changes.isEmpty()) selectionSignals.remove(CONDITIONS_CHANGED);
+        if (closingSoon(policy, date)) selectionSignals.add("7일 이내 마감");
+        var details = new BriefingContent.ApplicationDetails(matches, changes, selectionSignals, policy.targetDescription(),
+                policy.supportContent(), policy.applicationMethod(), policy.requiredDocuments());
+        return new BriefingContent.Item(item.policyId(), item.name(), item.provider(), item.category(),
+                item.status(), item.analysisStatus(), item.reason(), item.checkConditions(),
+                item.applicationStart(), item.applicationEnd(), item.applicationPeriod(), item.sourceUrl(),
+                item.applicationUrl(), details);
     }
 
     private BriefingContent.Item item(Policy p, UserProfile profile, LocalDate date,List<String> signals) {
@@ -68,7 +95,7 @@ public class BriefingGenerator {
                 .map(c -> (c.description() == null ? "확인할 조건" : c.description()) + ": " + c.message())
                 .distinct().forEach(checks::add);
         if (p.applicationPeriod().reviewRequired()) checks.add("신청기간이 변경되어 재확인이 필요합니다.");
-        if (p.applicationPeriod().kind() == ApplicationWindow.Kind.UNKNOWN) checks.add("확정된 신청기간이 없습니다. 공식 공고를 확인해 주세요.");
+        if (p.applicationPeriod().kind() == ApplicationWindow.Kind.UNKNOWN) checks.add(UNKNOWN_APPLICATION_DATES);
         String reason = switch (status) {
             case ELIGIBLE -> "저장한 프로필이 현재 구조화된 자격조건을 충족합니다. 최종 심사는 기관에서 진행합니다.";
             case NEAR_MISS -> "일부 조건을 충족하지 못했습니다. 부족 조건과 공식 예외를 확인해 주세요.";
@@ -87,7 +114,7 @@ public class BriefingGenerator {
 
     private int signalRank(Policy policy,List<String> signals,LocalDate date) {
         if(signals.contains("저장한 정책"))return 0;
-        if(signals.contains("최근 7일 대상·신청 조건 변경 감지"))return 1;
+        if(signals.contains(CONDITIONS_CHANGED))return 1;
         if(closingSoon(policy,date))return 2;
         if(signals.contains("최근 7일 신규 수집"))return 3;
         return 4;

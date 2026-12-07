@@ -15,6 +15,27 @@ import javax.imageio.ImageIO;
 import static org.assertj.core.api.Assertions.*;
 
 class BriefingPdfRendererTest {
+    @Test void printsApplicationDetailsAndKeepsLegacyReportsReadable() throws Exception {
+        var date = LocalDate.of(2026,12,8);
+        var details = new BriefingContent.ApplicationDetails(List.of("만 19세 이상"),
+                List.of("AIDLINK 자격 판정 기준 업데이트 · 이전: 수동 확인 / 변경 후: 만 19세 이상"),
+                List.of(), "검사를 희망하는 성인", "기초건강검진", "공복 상태로 신분증을 지참하여 보건소 방문", "정보 없음");
+        var item = new BriefingContent.Item(1,"검진 안내","보건소","건강",EligibilityStatus.ELIGIBLE,
+                PolicyAnalysisStatus.HUMAN_VERIFIED,"기존 추상적인 설명",List.of(),null,null,null,null,
+                "https://agency.go.kr/visit",details);
+        var legacy = new BriefingContent.Item(2,"예전 정책","기관","건강",EligibilityStatus.UNKNOWN,
+                PolicyAnalysisStatus.RAW,"예전 보고서에 저장된 설명",List.of(),null,null,null,null,null);
+        var content = new BriefingContent(date,"SEOUL",2,false,"공식 기관에서 확인해 주세요.",List.of(item,legacy));
+        var report = new PersonalBriefingService.Report(UUID.randomUUID(),"COMPLETED",Instant.now(),content,null);
+        try (var doc = Loader.loadPDF(new BriefingPdfRenderer().render(report))) {
+            assertThat(new PDFTextStripper().getText(doc)).contains("저장한 프로필로 충족을 확인한 조건", "만 19세 이상",
+                    "이전: 수동 확인", "변경 후: 만 19세 이상", "검사를 희망하는 성인", "보건소 방문",
+                    "제출 서류·준비물", "수집한 공고에 서류 안내가 없습니다", "예전 보고서에 저장된 설명")
+                    .doesNotContain("기존 추상적인 설명");
+            assertThat(doc.getPage(1).getAnnotations()).hasSize(1);
+        }
+    }
+
     @Test void embedsKoreanFontWrapsLongTextAndUrlsAndPaginates() throws Exception {
         var items=new ArrayList<BriefingContent.Item>();
         for(int i=1;i<=20;i++) items.add(new BriefingContent.Item(i,

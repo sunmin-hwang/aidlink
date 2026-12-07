@@ -144,14 +144,44 @@ public class BriefingPdfRenderer {
             for(String line:wrap(raw,size,CARD_WIDTH))rows.add(new Row(line,size,size*1.55f,color,background,uri));
         }
         void gap(List<Row> rows,float height){rows.add(new Row("",0,height,INK,null,null));}
+        void section(List<Row> rows,String heading,List<String> lines)throws IOException {
+            if (lines.isEmpty()) return;
+            add(rows,heading,10,BLUE,null,null);
+            for (String line : lines) add(rows,line,10,INK,null,null);
+            gap(rows,12);
+        }
+        boolean hasText(String value) {return value != null && !value.isBlank();}
+
+        boolean hasSourceInfo(String value) {return hasText(value) && !value.strip().equals("정보 없음");}
+
         void card(BriefingContent.Item item,int number)throws IOException {
             var rows=new ArrayList<Row>();
             add(rows,String.format("%02d",number)+"  "+item.category()+"   |   "+status(item.status()),10,INK,tone(item.status()),null);gap(rows,12);
             add(rows,item.name(),17,INK,null,null);gap(rows,7);add(rows,item.provider(),10,MUTED,null,null);gap(rows,13);
-            add(rows,item.reason().replace("현재 구조화된 자격조건","확인된 자격조건"),10.5f,INK,null,null);gap(rows,12);
-            if(!item.checkConditions().isEmpty()) {
+            var details = item.applicationDetails();
+            if (details == null) {
+                add(rows,item.reason().replace("현재 구조화된 자격조건","확인된 자격조건"),10.5f,INK,null,null);gap(rows,12);
+            } else {
+                if (hasSourceInfo(details.support())) section(rows,"지원 내용",List.of(details.support().strip()));
+                var reasons = new ArrayList<>(details.selectionSignals());
+                if (!details.matches().isEmpty()) {
+                    reasons.add("저장한 프로필로 충족을 확인한 조건");
+                    details.matches().forEach(match -> reasons.add("- " + match));
+                }
+                if (reasons.isEmpty() && details.changes().isEmpty()) {
+                    reasons.add("저장한 프로필을 기준으로 검토했습니다. 아래에서 공식 지원 대상과 확인할 조건을 살펴보세요.");
+                }
+                section(rows,"브리핑에 포함된 이유",reasons);
+                section(rows,"최근 7일에 확인한 변경",details.changes());
+                if (hasSourceInfo(details.target())) section(rows,"공식 지원 대상",
+                        List.of(details.target().strip().replaceFirst("^지원대상\\s*:\\s*", "")));
+            }
+            var checks = details == null ? item.checkConditions() : item.checkConditions().stream()
+                    .filter(check -> !BriefingGenerator.UNKNOWN_APPLICATION_DATES.equals(check))
+                    .toList();
+            if(!checks.isEmpty()) {
                 add(rows,"확인할 조건",10,BLUE,CHECK,null);
-                for(String check:item.checkConditions())add(rows,"- "+check.replace("자격조건의 구조화·검증이 충분하지 않습니다.","자격조건을 추가로 확인해야 합니다."),10,INK,CHECK,null);
+                for(String check:checks)add(rows,"- "+check.replace("자격조건의 구조화·검증이 충분하지 않습니다.","자격조건을 추가로 확인해야 합니다."),10,INK,CHECK,null);
                 gap(rows,12);
             }
             var period=item.applicationPeriod();
@@ -159,11 +189,25 @@ public class BriefingPdfRenderer {
             String dates=item.applicationStart()==null&&item.applicationEnd()==null
                 ?period.kind().name().equals("YEAR_ROUND")?"상시 접수 (공식 원문 확인)":"확인 필요"
                 :Objects.toString(item.applicationStart(),"시작일 확인 필요")+" ~ "+Objects.toString(item.applicationEnd(),"종료일 확인 필요");
+            if (details != null && dates.equals("확인 필요")) dates = "접수 시작일·종료일은 기관 확인 필요";
             add(rows,"신청 기간  "+dates,10,INK,null,null);
             if(period.startTime()!=null||period.endTime()!=null)add(rows,"접수 시각  "+Objects.toString(period.startTime(),"미확인")+" ~ "+Objects.toString(period.endTime(),"미확인")+" (한국시간)",10,INK,null,null);
             if(period.sourceText()!=null&&!period.sourceText().isBlank())add(rows,"원문 일정  "+period.sourceText(),9,MUTED,null,null);
             if(period.reviewRequired())add(rows,"변경된 신청기간의 재확인이 필요합니다.",10,INK,AMBER,null);
-            gap(rows,14);link(rows,"정책 원문 보기",item.sourceUrl());link(rows,"신청·기관 안내",item.applicationUrl());
+            gap(rows,14);
+            if (details != null) {
+                String method = details.method();
+                if (hasSourceInfo(method) && hasText(period.sourceText())) {
+                    // The source normalizer also includes the deadline in its application instructions.
+                    String repeatedDeadline = "신청기한: " + period.sourceText().strip();
+                    method = String.join("\n",method.lines().filter(line -> !line.strip().equals(repeatedDeadline)).toList());
+                }
+                section(rows,"신청 방법",List.of(hasSourceInfo(method) ? method.strip()
+                        : "공식 원문 또는 담당 기관에서 접수 방법을 확인해 주세요."));
+                section(rows,"제출 서류·준비물",List.of(hasSourceInfo(details.documents()) ? details.documents().strip()
+                        : "수집한 공고에 서류 안내가 없습니다. 신청 전에 담당 기관에 확인해 주세요."));
+            }
+            link(rows,"정책 원문 보기",item.sourceUrl());link(rows,"신청·기관 안내",item.applicationUrl());
             float full=rowsHeight(rows)+36;
             if(full<=PDRectangle.A4.getHeight()-M-34-BOTTOM&&y-full<BOTTOM)newPage(true);
             int start=0;
