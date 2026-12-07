@@ -75,9 +75,13 @@ class WeeklyFlowPostgresTest {
         tx.executeWithoutResult(s->ReflectionTestUtils.invokeMethod(weekly,"process",uid,now));
         var run=weekly.get(email).lastRun();assertThat(run.status()).isEqualTo("CREATED");
         var report=reports.get(email,run.reportId());assertThat(report.content().items().getFirst().reason()).contains("저장한 정책","조건 변경 감지");
-        assertThat(report.content().items().getFirst().status()).isEqualTo(EligibilityStatus.UNKNOWN);
+        var item = report.content().items().getFirst();
+        assertThat(item.status()).isEqualTo(EligibilityStatus.UNKNOWN);
+        assertThat(item.applicationDetails().changes()).singleElement().asString()
+                .contains("수집 원문의 지원 대상", "이전: 청년", "변경 후: 학생");
         try(var doc=org.apache.pdfbox.Loader.loadPDF(pdf.render(report))) {
-            assertThat(new org.apache.pdfbox.text.PDFTextStripper().getText(doc)).contains("저장한 정책","조건 변경 감지");
+            assertThat(new org.apache.pdfbox.text.PDFTextStripper().getText(doc))
+                    .contains("저장한 정책", "최근 7일에 확인한 변경", "이전: 청년", "변경 후: 학생");
         }
         var jobs=jdbc.queryForList("SELECT id FROM personal_briefing_email_delivery WHERE user_id=?",UUID.class,uid);
         if(outcome.equals("NO_CONSENT")){assertThat(jobs).isEmpty();verify(mail,never()).report(any(),any(),any(),any());}

@@ -52,6 +52,9 @@ class WeeklyContentPostgresTest {
         assertThat(result.signals().get(changed)).containsExactly("최근 7일 대상·신청 조건 변경 감지");
         assertThat(result.signals().get(fresh)).containsExactly("최근 7일 신규 수집");
         assertThat(result.signals().get(saved)).containsExactly("저장한 정책","최근 7일 대상·신청 조건 변경 감지");
+        assertThat(result.changes().get(changed)).singleElement().asString().contains("지원 대상", "이전: 청년", "변경 후: 청년과 학생");
+        assertThat(result.changes().get(saved)).singleElement().asString().contains("신청 기한", "원문에 기재 없음", "상시 접수");
+        assertThat(result.changes()).doesNotContainKeys(contact,fresh,excluded);
         assertThat(result.signals()).doesNotContainKeys(contact,excluded);
         assertThat(result.limited()).isFalse();
         assertThat(candidates.load(userId,null,now).signals()).containsKey(excluded);
@@ -67,5 +70,13 @@ class WeeklyContentPostgresTest {
         long id=policy("-same-rule","SEOUL");raw(id,-20,"{}");
         for(int version:List.of(1,2))jdbc.update("INSERT INTO policy_rule_version(policy_id,version,rule_json,effective_from) VALUES(?,?,'{}',?)",id,version,Timestamp.from(now.minus(Duration.ofDays(version==1?20:1))));
         assertThat(candidates.load(userId,"SEOUL",now).signals()).doesNotContainKey(id);
+    }
+    @Test void sourceWhitespaceEditsAreNotAConditionChange() {
+        long id = policy("-formatting-only", "SEOUL");
+        raw(id, -20, "{\"target\":\"만40세 이상\\n서울시민\",\"deadline\":\"상시접수\"}");
+        raw(id, -1, "{\"target\":\"만 40세 이상 서울시민\",\"deadline\":\"상시 접수\"}");
+        var result = candidates.load(userId, "SEOUL", now);
+        assertThat(result.signals()).doesNotContainKey(id);
+        assertThat(result.changes()).doesNotContainKey(id);
     }
 }
