@@ -6,16 +6,20 @@ import { SimulationCard } from "../../components/SimulationCard";
 import { FeedbackState } from "../../components/FeedbackState";
 import { apiFetch, ApiError } from "../../lib/api";
 import { paginationItems } from "../../lib/pagination";
-import { REGION_OPTIONS, conditionValueLabel, simulationChangeLabel } from "../../lib/policy-display";
+import { HOUSEHOLD_TYPE_OPTIONS, HOUSING_TYPE_OPTIONS, REGION_OPTIONS, conditionValueLabel, simulationChangeLabel } from "../../lib/policy-display";
 import { loadProfile, saveProfile } from "../../lib/profile-storage";
-import { simulationChanges, simulationInputError, type SimulationDraft } from "../../lib/simulation-input";
+import { MAX_SIMULATION_COUNT, simulationChanges, simulationInputError, type SimulationDraft } from "../../lib/simulation-input";
 import { initialSimulationFilters as initialFilters, readSimulationHistory, saveSimulationHistory, type SimulationFilters, type SimulationHistory } from "../../lib/simulation-history";
 import type { SimulationChangeStatus, SimulationResult, SimulationSort, UserProfile } from "../../lib/types";
 
 const changeStatuses: SimulationChangeStatus[] = ["NEWLY_ELIGIBLE", "LOST_ELIGIBILITY", "UNKNOWN_CHANGED", "UNCHANGED_ELIGIBLE", "UNCHANGED_NOT_ELIGIBLE"];
 const sortOptions: Array<{ value: SimulationSort; label: string }> = [{ value: "importance", label: "변화 중요도순" }, { value: "name", label: "정책명 가나다순" }];
 type SimulationError = { kind: "profile" | "comparison" | "session"; message: string };
-const initialDraft: SimulationDraft = { event: "EMPLOYMENT", income: "2500000", weeklyHours: "40", region: "SEOUL" };
+const initialDraft: SimulationDraft = {
+  event: "EMPLOYMENT", income: "2500000", weeklyHours: "40",
+  region: "", housingType: "", householdType: "",
+  maritalStatus: "", marriageHouseholdType: "", householdSize: "", childrenCount: "",
+};
 const comparedProfileFields = [
   { key: "employmentStatus", field: "EMPLOYMENT", label: "취업 상태" },
   { key: "personalMonthlyIncome", field: "PERSONAL_INCOME", label: "월 개인소득" },
@@ -106,7 +110,7 @@ export default function SimulationPage() {
       saveSimulationHistory({ draft, filters: nextFilters, page: targetPage, compared: true }, window.history);
       const simulation = await apiFetch<SimulationResult>(`/api/v1/simulations?${query}`, {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ currentProfile: profile, changes: simulationChanges(draft, profile) }),
+        body: JSON.stringify({ currentProfile: profile, changes: simulationChanges(draft) }),
       });
       if (sequence !== requestSequence.current) return;
       setResult(simulation);
@@ -139,7 +143,7 @@ export default function SimulationPage() {
   }
 
   const blocked = profileState !== "ready" || !profile || loading || error?.kind === "session";
-  const changes = profile && !simulationInputError(draft) ? simulationChanges(draft, profile) : null;
+  const changes = profile && !simulationInputError(draft) ? simulationChanges(draft) : null;
   const changedFields = comparedProfileFields.filter(({ key }) => changes?.[key] != null && profile?.[key] !== changes[key]);
 
   return <main className="page-shell shell simulation-page">
@@ -158,11 +162,44 @@ export default function SimulationPage() {
           <fieldset disabled={Boolean(blocked)}>
             <legend className="sr-only">변경 후 조건</legend>
             <label>상황 변화<select value={draft.event} onChange={(event) => updateDraft("event", event.target.value as SimulationDraft["event"])}>
-              <option value="EMPLOYMENT">취업</option><option value="INCOME">소득 변화</option><option value="INDEPENDENCE">독립·이사</option><option value="MARRIAGE">결혼</option><option value="CHILDBIRTH">출산·자녀 증가</option>
+              <option value="EMPLOYMENT">취업</option><option value="INCOME">소득 변화</option><option value="INDEPENDENCE">이사·주거 변화</option><option value="MARRIAGE">결혼</option><option value="CHILDBIRTH">출산·자녀 증가</option>
             </select></label>
             {(draft.event === "EMPLOYMENT" || draft.event === "INCOME") && <label>변경 후 월 개인소득 <span className="field-unit">원</span><input required min="0" step="1" inputMode="numeric" type="number" value={draft.income} aria-invalid={inputError ? true : undefined} aria-describedby={inputError ? "simulation-input-error" : undefined} onChange={(event) => updateDraft("income", event.target.value)} /></label>}
             {draft.event === "EMPLOYMENT" && <label>변경 후 주당 근로시간 <span className="field-unit">시간</span><input required min="0" max="168" step="1" inputMode="numeric" type="number" value={draft.weeklyHours} aria-invalid={inputError ? true : undefined} aria-describedby={inputError ? "simulation-input-error" : undefined} onChange={(event) => updateDraft("weeklyHours", event.target.value)} /></label>}
-            {draft.event === "INDEPENDENCE" && <label>변경 후 거주지역<select value={draft.region} onChange={(event) => updateDraft("region", event.target.value as SimulationDraft["region"])}>{REGION_OPTIONS.map(option => <option value={option.value} key={option.value}>{option.label}</option>)}</select></label>}
+            {draft.event === "INDEPENDENCE" && <>
+              <label>변경 후 거주지역<select value={draft.region} onChange={(event) => updateDraft("region", event.target.value as SimulationDraft["region"])}>
+                <option value="">현재와 동일</option>
+                {REGION_OPTIONS.map(option => <option value={option.value} key={option.value}>{option.label}</option>)}
+              </select></label>
+              <label>변경 후 주거 형태<select value={draft.housingType} onChange={(event) => updateDraft("housingType", event.target.value)}>
+                <option value="">현재와 동일</option>
+                {HOUSING_TYPE_OPTIONS.map(option => <option value={option.value} key={option.value}>{option.label}</option>)}
+              </select></label>
+              <label>변경 후 가구 형태<select value={draft.householdType} onChange={(event) => updateDraft("householdType", event.target.value)}>
+                <option value="">현재와 동일</option>
+                {HOUSEHOLD_TYPE_OPTIONS.map(option => <option value={option.value} key={option.value}>{option.value === "SINGLE" ? "1인 가구(독립)" : option.label}</option>)}
+              </select></label>
+            </>}
+            {draft.event === "MARRIAGE" && <>
+              <label>변경 후 혼인 상태<select value={draft.maritalStatus} onChange={(event) => updateDraft("maritalStatus", event.target.value as SimulationDraft["maritalStatus"])}>
+                <option value="">현재와 동일</option>
+                <option value="MARRIED">기혼</option>
+              </select></label>
+              <label>변경 후 가구 형태<select value={draft.marriageHouseholdType} onChange={(event) => updateDraft("marriageHouseholdType", event.target.value)}>
+                <option value="">현재와 동일</option>
+                {HOUSEHOLD_TYPE_OPTIONS.map(option => <option value={option.value} key={option.value}>{option.label}</option>)}
+              </select></label>
+              <label>변경 후 가구원 수 <span className="field-unit">명</span>
+                <input type="number" inputMode="numeric" min="1" max={MAX_SIMULATION_COUNT} step="1" placeholder="현재와 동일" value={draft.householdSize}
+                  aria-invalid={inputError ? true : undefined} aria-describedby={inputError ? "simulation-input-error" : undefined}
+                  onChange={(event) => updateDraft("householdSize", event.target.value)} />
+              </label>
+            </>}
+            {draft.event === "CHILDBIRTH" && <label>변경 후 자녀 수 <span className="field-unit">명</span>
+              <input type="number" inputMode="numeric" min="0" max={MAX_SIMULATION_COUNT} step="1" placeholder="현재와 동일" value={draft.childrenCount}
+                aria-invalid={inputError ? true : undefined} aria-describedby={inputError ? "simulation-input-error" : undefined}
+                onChange={(event) => updateDraft("childrenCount", event.target.value)} />
+            </label>}
           </fieldset>
           {changes && <section className="simulation-profile-changes" aria-labelledby="simulation-profile-changes-heading">
             <h3 id="simulation-profile-changes-heading">비교할 프로필 항목</h3>

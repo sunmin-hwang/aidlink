@@ -66,6 +66,42 @@ test("profile preview shows changed input values from the simulation request", a
   assert.equal(JSON.parse(h.calls.at(-1)[1].body).changes.personalMonthlyIncome, 2500000);
 });
 
+test("moving regions does not force a housing or household change", async () => {
+  const h = harness([{ ...profile, housingType: "WITH_PARENTS", householdType: "WITH_PARENTS" }, result(), result()]);
+  h.start();
+  await setImmediate();
+  select(h, "상황 변화").props.onChange({ target: { value: "INDEPENDENCE" } });
+  select(h, "변경 후 거주지역").props.onChange({ target: { value: "BUSAN" } });
+  assert.equal(select(h, "변경 후 주거 형태").props.value, "");
+  assert.equal(select(h, "변경 후 가구 형태").props.value, "");
+  await submit(h);
+  assert.deepEqual(JSON.parse(h.calls.at(-1)[1].body).changes, { regionCode: "BUSAN" });
+
+  select(h, "변경 후 가구 형태").props.onChange({ target: { value: "SINGLE" } });
+  await submit(h);
+  assert.deepEqual(JSON.parse(h.calls.at(-1)[1].body).changes, { regionCode: "BUSAN", householdType: "SINGLE" });
+});
+
+test("marriage and birth submit only the fields set in the current form", async () => {
+  const current = { ...profile, maritalStatus: "SINGLE", householdType: "WITH_CHILDREN", householdSize: 3, childrenCount: 1 };
+  const h = harness([current, result(), result(), result()]);
+  h.start();
+  await setImmediate();
+  select(h, "상황 변화").props.onChange({ target: { value: "MARRIAGE" } });
+  select(h, "변경 후 가구 형태").props.onChange({ target: { value: "COUPLE" } });
+  await submit(h);
+  assert.deepEqual(JSON.parse(h.calls.at(-1)[1].body).changes, { householdType: "COUPLE" });
+
+  nodes(h.render(), node => node.type === "input")[0].props.onChange({ target: { value: "4" } });
+  await submit(h);
+  assert.deepEqual(JSON.parse(h.calls.at(-1)[1].body).changes, { householdType: "COUPLE", householdSize: 4 });
+
+  select(h, "상황 변화").props.onChange({ target: { value: "CHILDBIRTH" } });
+  nodes(h.render(), node => node.type === "input")[0].props.onChange({ target: { value: "2" } });
+  await submit(h);
+  assert.deepEqual(JSON.parse(h.calls.at(-1)[1].body), { currentProfile: current, changes: { childrenCount: 2 } });
+});
+
 test("failed profile lookup blocks comparison even with a stale local profile", async () => {
   const h = harness([new ApiError(503), profile], { regionCode: "BUSAN" }); h.start(); await setImmediate();
   assert.equal(button(h, "변경 전후 비교").props.disabled, true);
