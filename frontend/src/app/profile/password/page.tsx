@@ -56,7 +56,6 @@ export default function ChangePasswordPage() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          email: String(form.get("email")).trim(),
           currentPassword: form.get("currentPassword"),
           newPassword: password,
         }),
@@ -83,15 +82,11 @@ export default function ChangePasswordPage() {
         <h1 id="password-change-title" ref={heading} tabIndex={-1}>
           {done ? "비밀번호를 변경했어요" : "비밀번호 변경"}
         </h1>
-        <p>{done ? "모든 로그인 세션이 종료됐어요. 새 비밀번호로 다시 로그인해 주세요." : "가입 이메일과 현재 비밀번호를 입력해 주세요."}</p>
+        <p>{done ? "모든 로그인 세션이 종료됐어요. 새 비밀번호로 다시 로그인해 주세요." : "현재 비밀번호와 새 비밀번호를 입력해 주세요."}</p>
       </header>
       {done ? <Link className="primary-link" href="/auth">로그인하러 가기</Link> : <>
         {!ready && !error && <p role="status">로그인 상태를 확인 중입니다.</p>}
         {ready && <form method="post" onSubmit={submit} aria-busy={busy}>
-          <div className="recovery-field">
-            <label htmlFor="change-email">가입 이메일</label>
-            <input id="change-email" name="email" type="email" autoComplete="username" maxLength={320} required disabled={busy} />
-          </div>
           <div className="recovery-field">
             <label htmlFor="change-current-password">현재 비밀번호</label>
             <input id="change-current-password" name="currentPassword" ref={currentPassword} type="password"

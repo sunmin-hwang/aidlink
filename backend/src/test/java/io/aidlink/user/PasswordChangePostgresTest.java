@@ -23,7 +23,6 @@ import org.springframework.transaction.annotation.Transactional;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.List;
-import java.util.Locale;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -66,7 +65,7 @@ class PasswordChangePostgresTest {
     void changesOnlyAfterReauthenticationAndInvalidatesSessionsAndPriorResetLinks() throws Exception {
         var first = login(OLD_PASSWORD);
         var second = login(OLD_PASSWORD);
-        String body = changeBody(email.toUpperCase(Locale.ROOT), OLD_PASSWORD, NEW_PASSWORD);
+        String body = changeBody(OLD_PASSWORD, NEW_PASSWORD);
         String oldToken = createResetToken();
         jdbc.update("INSERT INTO password_reset_request VALUES(?,?)", email, Timestamp.from(Instant.now()));
 
@@ -74,8 +73,8 @@ class PasswordChangePostgresTest {
                 .andExpect(status().isUnauthorized());
         mvc.perform(post(ENDPOINT).session(first).contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isForbidden());
-        for (String invalid : List.of(changeBody("different-account@example.test", OLD_PASSWORD, NEW_PASSWORD),
-                changeBody(email, "wrong-password", NEW_PASSWORD), changeBody(email, OLD_PASSWORD, "가".repeat(25)))) {
+        for (String invalid : List.of(changeBody("wrong-password", NEW_PASSWORD),
+                changeBody(OLD_PASSWORD, "가".repeat(25)))) {
             mvc.perform(post(ENDPOINT).session(first).with(csrf()).contentType(MediaType.APPLICATION_JSON).content(invalid))
                     .andExpect(status().isBadRequest());
         }
@@ -110,10 +109,10 @@ class PasswordChangePostgresTest {
                 """.formatted(email, password);
     }
 
-    private static String changeBody(String email, String currentPassword, String newPassword) {
+    private static String changeBody(String currentPassword, String newPassword) {
         return """
-                {"email":"%s","currentPassword":"%s","newPassword":"%s"}
-                """.formatted(email, currentPassword, newPassword);
+                {"currentPassword":"%s","newPassword":"%s"}
+                """.formatted(currentPassword, newPassword);
     }
 
     private String createResetToken() {

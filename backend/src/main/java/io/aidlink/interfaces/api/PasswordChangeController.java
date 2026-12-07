@@ -4,7 +4,6 @@ import io.aidlink.security.VersionedUser;
 import io.aidlink.user.application.PasswordResetService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
-import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 import org.springframework.beans.factory.ObjectProvider;
@@ -25,8 +24,7 @@ public class PasswordChangeController {
         this.services = services;
     }
 
-    public record ChangeRequest(@NotBlank @Email @Size(max = 320) String email,
-                                @NotBlank @Size(max = 72) String currentPassword,
+    public record ChangeRequest(@NotBlank @Size(max = 72) String currentPassword,
                                 @NotBlank @Size(min = 8, max = 72) String newPassword) { }
 
     @PostMapping("/api/v1/me/password-change")
@@ -40,7 +38,7 @@ public class PasswordChangeController {
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "비밀번호 변경을 아직 이용할 수 없습니다.");
         }
 
-        service.change(user.userId(), user.credentialVersion(), body.email(), body.currentPassword(),
+        service.change(user.userId(), user.credentialVersion(), user.getUsername(), body.currentPassword(),
                 body.newPassword(), request.getRemoteAddr());
         return ResponseEntity.noContent().cacheControl(CacheControl.noStore()).build();
     }

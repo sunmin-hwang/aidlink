@@ -121,28 +121,26 @@ public class PasswordResetService {
     }
 
     @Transactional(noRollbackFor = ResponseStatusException.class)
-    public void change(long userId, long credentialVersion, String rawEmail, String currentPassword,
+    public void change(long userId, long credentialVersion, String accountEmail, String currentPassword,
             String newPassword, String remoteAddress) {
         validateNewPassword(newPassword);
         Instant now = clock.instant();
         if (!rate("change-user:" + userId, now, 10, false)
                 || !rate("change-ip:" + hash(remoteAddress), now, 60, false)) throw limited();
 
-        String email = SignupVerificationService.normalize(rawEmail);
+        String email = SignupVerificationService.normalize(accountEmail);
         // Use the same lock order as recovery and email changes.
         lock(email);
-        var users = jdbc.queryForList("""
-                SELECT email,password_hash,credential_version FROM app_user
-                WHERE id=? AND account_status='ACTIVE' FOR UPDATE
-                """, userId);
-        if (users.isEmpty() || ((Number) users.getFirst().get("credential_version")).longValue() != credentialVersion) {
+        var hashes = jdbc.queryForList("""
+                SELECT password_hash FROM app_user
+                WHERE id=? AND lower(email)=? AND credential_version=? AND account_status='ACTIVE' FOR UPDATE
+                """, String.class, userId, email, credentialVersion);
+        if (hashes.isEmpty()) {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "로그인 정보가 만료되었습니다. 다시 로그인해 주세요.");
         }
-        var user = users.getFirst();
-        if (!email.equals(SignupVerificationService.normalize((String) user.get("email")))
-                || currentPassword == null || currentPassword.getBytes(StandardCharsets.UTF_8).length > 72
-                || !passwords.matches(currentPassword, (String) user.get("password_hash"))) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "가입 이메일과 현재 비밀번호를 확인해 주세요.");
+        if (currentPassword == null || currentPassword.getBytes(StandardCharsets.UTF_8).length > 72
+                || !passwords.matches(currentPassword, hashes.getFirst())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "현재 비밀번호가 올바르지 않습니다.");
         }
 
         storePassword(userId, email, newPassword);
