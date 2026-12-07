@@ -184,6 +184,39 @@ export function evaluationLabel(value: EvaluationStatus): string {
   return EVALUATION_LABELS[value];
 }
 
+const CONDITION_VALUE_LABELS: Record<string, (value: string) => string> = {
+  REGION: regionLabel,
+  EMPLOYMENT: employmentStatusLabel,
+  STUDENT_STATUS: studentStatusLabel,
+  HOUSEHOLD_TYPE: householdTypeLabel,
+  HOUSING_TYPE: housingTypeLabel,
+  HOME_OWNERSHIP: homeOwnershipLabel,
+  MARITAL_STATUS: maritalStatusLabel,
+  BUSINESS_STATUS: businessStatusLabel,
+};
+
+const CONDITION_VALUE_UNITS: Record<string, string> = {
+  AGE: "세",
+  PERSONAL_INCOME: "원",
+  HOUSEHOLD_INCOME: "원",
+  MEDIAN_INCOME_RATIO: "%",
+  WEEKLY_WORK_HOURS: "시간",
+  HOUSEHOLD_SIZE: "명",
+  ASSET: "원",
+  CHILDREN_COUNT: "명",
+  BUSINESS_AGE: "개월",
+  BUSINESS_REVENUE: "원",
+};
+
+export function conditionValueLabel(field: string, value: string | number | null | undefined): string {
+  if (value == null || value === "") return "입력 정보 없음";
+  const label = CONDITION_VALUE_LABELS[field];
+  if (label) return label(String(value));
+  const unit = CONDITION_VALUE_UNITS[field];
+  const number = Number(value);
+  return unit && Number.isFinite(number) ? `${number.toLocaleString("ko-KR")}${unit}` : String(value);
+}
+
 export function simulationChangeLabel(value: SimulationChangeStatus): string {
   return SIMULATION_CHANGE_LABELS[value];
 }

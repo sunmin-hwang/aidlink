@@ -29,7 +29,7 @@ function harness(responses, stored = null) {
     if (name === "next/link") return { __esModule: true, default: "a" };
     if (name.endsWith("api")) return { ApiError, apiFetch: async (url, options) => { calls.push([url, options]); const value = responses.shift(); if (value instanceof Error) throw value; return value; } };
     if (name.endsWith("profile-storage")) return { loadProfile: () => stored, saveProfile: () => true };
-    if (name.endsWith("policy-display")) return { simulationChangeLabel: (value) => value, REGION_OPTIONS: [{ value: "SEOUL", label: "서울" }] };
+    if (name.endsWith("policy-display")) return require("../src/lib/policy-display.ts");
     if (name.endsWith("pagination")) return { paginationItems: () => [1, 2, 3] };
     if (name.endsWith("FeedbackState")) return { FeedbackState: "feedback" };
     if (name.endsWith("SimulationCard")) return { SimulationCard: "simulation-card" };
@@ -53,6 +53,18 @@ const pageButton = (h, page) => nodes(h.render(), (node) => node.props["aria-lab
 
 const submit = async (h) => { nodes(h.render(), node => node.type === "form")[0].props.onSubmit({ preventDefault() {} }); await setImmediate(); };
 const cards = (h) => nodes(h.render(), node => node.type === "simulation-card");
+
+test("profile preview shows changed input values from the simulation request", async () => {
+  const h = harness([profile, result()]);
+  h.start();
+  await setImmediate();
+  const rows = nodes(h.render(), node => node.type === "tbody")[0].props.children;
+  const income = rows.find(row => row.key === "personalMonthlyIncome");
+  assert.deepEqual(income.props.children.map(cell => cell.props.children), ["월 개인소득", "0원", "2,500,000원"]);
+  assert.equal(rows.some(row => row.key === "regionCode"), false);
+  await submit(h);
+  assert.equal(JSON.parse(h.calls.at(-1)[1].body).changes.personalMonthlyIncome, 2500000);
+});
 
 test("failed profile lookup blocks comparison even with a stale local profile", async () => {
   const h = harness([new ApiError(503), profile], { regionCode: "BUSAN" }); h.start(); await setImmediate();

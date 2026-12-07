@@ -23,7 +23,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class SimulationServiceTest {
 
     @Test
-    void employmentChangeCanMakePolicyNewlyEligible() {
+    void importanceOrderShowsChangedEligibilityAndUncertaintyBeforeContinuedEligibility() {
         InMemoryPolicyCatalog catalog = new InMemoryPolicyCatalog();
         AidLinkMetrics metrics = new AidLinkMetrics(new SimpleMeterRegistry());
         EligibilityService eligibilityService = new EligibilityService(
@@ -35,7 +35,7 @@ class SimulationServiceTest {
         UserProfile current = new UserProfile(
                 LocalDate.of(2000, 1, 1),
                 "SEOUL",
-                EmploymentStatus.UNEMPLOYED,
+                null,
                 null,
                 new BigDecimal("800000"),
                 null,
@@ -84,6 +84,13 @@ class SimulationServiceTest {
                 .filteredOn(policy -> policy.policyId() == 3L)
                 .extracting(policy -> policy.changeStatus())
                 .containsExactly(SimulationChangeStatus.NEWLY_ELIGIBLE);
+        assertThat(result.content())
+                .extracting(policy -> policy.changeStatus())
+                .containsSubsequence(
+                        SimulationChangeStatus.NEWLY_ELIGIBLE,
+                        SimulationChangeStatus.UNKNOWN_CHANGED,
+                        SimulationChangeStatus.UNCHANGED_ELIGIBLE
+                );
         assertThat(result.totalElements()).isEqualTo(5);
         assertThat(result.totalPages()).isEqualTo(1);
     }
