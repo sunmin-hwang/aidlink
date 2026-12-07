@@ -223,6 +223,7 @@ export default function ProfilePage() {
       {loadState === "ready" && authenticated && <section className="profile-account-settings" aria-labelledby="profile-account-title">
         <h2 id="profile-account-title">계정 설정</h2>
         <Link className="secondary-link" href="/profile/email">로그인 이메일 변경 →</Link>
+        <Link className="secondary-link" href="/profile/password">비밀번호 변경 →</Link>
       </section>}
       {loadState === "ready" && authenticated && <div className="profile-withdrawal"><Link href="/profile/withdraw">회원탈퇴</Link></div>}
     </main>

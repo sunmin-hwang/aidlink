@@ -102,10 +102,7 @@ public class PasswordResetService {
     public void reset(String token, String password, String remoteAddress) {
         Instant now = clock.instant();
         if (!rate("submit-ip:" + hash(remoteAddress), now, 20, false)) throw limited();
-        if (password == null || password.length() < 8 || password.isBlank()
-                || password.getBytes(StandardCharsets.UTF_8).length > 72) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "비밀번호는 8자 이상, UTF-8 기준 72바이트 이내로 입력해 주세요.");
-        }
+        validateNewPassword(password);
         if (token == null || !token.matches("[a-f0-9]{64}")) throw invalid();
         String tokenHash = hash(token);
         var emails = jdbc.queryForList("SELECT email FROM password_reset_token WHERE token_hash=?", String.class, tokenHash);
@@ -120,6 +117,46 @@ public class PasswordResetService {
                 email, tokenHash, ts(clock.instant()));
         if (valid.isEmpty() || ((Number) valid.getFirst().get("user_id")).longValue() != id) throw invalid();
         // No account lifecycle transition: withdrawal/recovery must remain a separate explicit operation.
+        storePassword(id, email, password);
+    }
+
+    @Transactional(noRollbackFor = ResponseStatusException.class)
+    public void change(long userId, long credentialVersion, String rawEmail, String currentPassword,
+            String newPassword, String remoteAddress) {
+        validateNewPassword(newPassword);
+        Instant now = clock.instant();
+        if (!rate("change-user:" + userId, now, 10, false)
+                || !rate("change-ip:" + hash(remoteAddress), now, 60, false)) throw limited();
+
+        String email = SignupVerificationService.normalize(rawEmail);
+        // Use the same lock order as recovery and email changes.
+        lock(email);
+        var users = jdbc.queryForList("""
+                SELECT email,password_hash,credential_version FROM app_user
+                WHERE id=? AND account_status='ACTIVE' FOR UPDATE
+                """, userId);
+        if (users.isEmpty() || ((Number) users.getFirst().get("credential_version")).longValue() != credentialVersion) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "로그인 정보가 만료되었습니다. 다시 로그인해 주세요.");
+        }
+        var user = users.getFirst();
+        if (!email.equals(SignupVerificationService.normalize((String) user.get("email")))
+                || currentPassword == null || currentPassword.getBytes(StandardCharsets.UTF_8).length > 72
+                || !passwords.matches(currentPassword, (String) user.get("password_hash"))) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "가입 이메일과 현재 비밀번호를 확인해 주세요.");
+        }
+
+        storePassword(userId, email, newPassword);
+        jdbc.update("DELETE FROM email_change_challenge WHERE user_id=?", userId);
+    }
+
+    private static void validateNewPassword(String password) {
+        if (password == null || password.length() < 8 || password.isBlank()
+                || password.getBytes(StandardCharsets.UTF_8).length > 72) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "비밀번호는 8자 이상, UTF-8 기준 72바이트 이내로 입력해 주세요.");
+        }
+    }
+
+    private void storePassword(long id, String email, String password) {
         jdbc.update("UPDATE app_user SET password_hash=?,credential_version=credential_version+1,updated_at=? WHERE id=?",
                 passwords.encode(password), ts(clock.instant()), id);
         jdbc.update("DELETE FROM password_reset_token WHERE user_id=?", id);
