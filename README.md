@@ -1,4 +1,92 @@
-# AIDLINK AWS 배포 안내서
+# AIDLINK
+
+## 로컬 실행
+
+Git과 Docker Compose v2 이상이 필요합니다. Windows와 macOS에서는 Docker Desktop을 켠 뒤 터미널에서 `docker compose version`으로 확인합니다. Java, Node.js, PostgreSQL은 컨테이너에서 실행됩니다. 앱 실행과 로컬 계정 확인에는 AWS 계정이나 외부 API 키가 필요하지 않습니다. 새 로컬 DB에서 실제 정책을 검색하려면 아래 정부24 수집을 설정합니다.
+
+### 1. 코드와 환경 파일 준비
+
+```bash
+git clone https://github.com/sunmin-hwang/aidlink.git
+cd aidlink
+```
+
+저장소 루트에서 `.env.example`을 `.env`로 복사합니다. 이미 `.env`가 있다면 이 단계는 건너뜁니다.
+
+```powershell
+# Windows PowerShell
+Copy-Item .env.example .env
+```
+
+```bash
+# macOS, Linux, WSL
+cp .env.example .env
+```
+
+로그인과 프로필 저장을 확인하려면 처음 실행하기 전에 `.env`의 아래 세 항목을 수정합니다. 이메일과 비밀번호는 이 로컬 테스트 전용으로 정하고, 비밀번호는 12자 이상으로 입력합니다.
+
+```dotenv
+AIDLINK_BOOTSTRAP_ADMIN_ENABLED=true
+AIDLINK_BOOTSTRAP_ADMIN_EMAIL=reviewer@example.test
+AIDLINK_BOOTSTRAP_ADMIN_PASSWORD='replace-with-a-local-password'
+```
+
+#### 실제 정책 수집과 이메일 발송 설정
+
+로컬에서도 PostgreSQL을 사용하는 같은 백엔드에서 정부24 자동 수집, 이메일 인증 가입, 주간 브리핑 생성, PDF 다운로드와 예약 메일 발송을 실행할 수 있습니다. 앱은 `http://localhost:3000`에서 열고 데이터는 로컬 PostgreSQL에 저장합니다. 새 로컬 DB의 계정, 저장 프로필, 브리핑 권한은 로컬에서 설정합니다.
+
+1. 줄바꿈 형식의 `external-services.env`를 편집기로 열고, 그 안의 `이름=값`을 저장소 루트 `.env`의 같은 이름에 덮어씁니다. `.env.example`에서 복사한 나머지 항목은 유지합니다. `AIDLINK_GOV24_SERVICE_KEY`에는 전달받은 정부24 Decoding 키, `AIDLINK_SMTP_PASSWORD`에는 전달받은 Resend 발송용 API 키를 그대로 넣습니다. 전달 파일의 SMTP 설정과 Resend에서 인증된 발신 주소도 함께 반영합니다. 실제 키는 `.env`에만 저장합니다.
+2. 아래 값으로 로컬 실행과 수신 범위를 설정합니다. `reviewer@example.com`은 실제로 받을 수 있는 테스트 주소로 바꿉니다. 가입 인증 메일과 브리핑 메일을 모두 확인하려면 양쪽 허용 목록에 같은 주소를 넣습니다. 여러 주소는 쉼표로 구분합니다.
+
+   ```dotenv
+   AIDLINK_SECURE_COOKIE=false
+   AIDLINK_ACCOUNT_PUBLIC_BASE_URL=http://localhost:3000
+   AIDLINK_GOV24_SCHEDULING_ENABLED=true
+   AIDLINK_GOV24_DAILY_TIME=03:00
+   AIDLINK_REGISTRATION_ENABLED=true
+   AIDLINK_ACCOUNT_MAIL_ENABLED=true
+   AIDLINK_ACCOUNT_MAIL_ALLOWED_RECIPIENTS=reviewer@example.com
+   AIDLINK_BRIEFING_SCHEDULING_ENABLED=true
+   AIDLINK_BRIEFING_MAIL_ENABLED=true
+   AIDLINK_BRIEFING_MAIL_SCHEDULING_ENABLED=true
+   AIDLINK_BRIEFING_MAIL_ALLOWED_RECIPIENTS=reviewer@example.com
+   AIDLINK_MAIL_ALLOW_ANY_RECIPIENT=false
+   ```
+
+3. `.env`에 `AIDLINK_SMTP_HOST=smtp.resend.com`, `AIDLINK_SMTP_PORT=587`, `AIDLINK_SMTP_USERNAME=resend`, `AIDLINK_SMTP_AUTH=true`, `AIDLINK_SMTP_STARTTLS=true`가 있는지 확인합니다. `AIDLINK_ACCOUNT_MAIL_FROM`과 `AIDLINK_BRIEFING_MAIL_FROM`에는 전달받은 인증 발신 주소를 유지합니다. 반복 브리핑 권한도 확인할 경우 위의 초기 관리자 계정을 만들고, 브리핑에 사용할 수신 계정은 아래 검증 단계에서 따로 가입합니다.
+
+### 2. 빌드 및 실행
+
+```bash
+docker compose up -d --build backend frontend
+docker compose ps
+```
+
+PostgreSQL과 Tempo도 함께 시작됩니다. 운영 환경과 같이 요청 제한과 작업 잠금은 백엔드 메모리에서 처리합니다. 이전 구성으로 시작한 `aidlink-redis` 컨테이너가 남아 있다면 `docker stop aidlink-redis`로 중지할 수 있습니다. 첫 실행에서는 이미지 다운로드, 앱 빌드, 데이터베이스 초기화에 시간이 걸릴 수 있습니다. 브라우저에서 [백엔드 준비 상태](http://localhost:8080/actuator/health/readiness)가 `{"status":"UP"}`이면 [AIDLINK](http://localhost:3000)에 접속합니다. 준비 상태가 계속 열리지 않거나 포트 충돌이 발생하면 아래 명령으로 서비스 상태와 로그를 확인합니다.
+
+```bash
+docker compose ps -a
+docker compose logs --tail=100 backend frontend postgres tempo
+```
+
+이미 로컬 앱을 실행 중이라면 `.env` 변경 후 `docker compose up -d --force-recreate backend`로 백엔드를 재생성합니다.
+
+### 3. 기능 확인 및 종료
+
+1. [정책 목록](http://localhost:3000/policies)을 엽니다. 새 DB의 초기 샘플은 보관 상태입니다. 아래 실제 수집이 완료되면 `청년`을 검색하고 결과를 선택해 상세 화면을 확인합니다.
+2. 초기 계정을 설정했다면 [로그인](http://localhost:3000/auth)에서 위 이메일과 비밀번호를 입력합니다. **내 프로필**에서 테스트 정보를 저장하고 새로고침해 저장 결과를 확인합니다.
+3. 초기 계정 생성이 끝나면 `.env`에서 `AIDLINK_BOOTSTRAP_ADMIN_ENABLED=false`로 바꾸고 `AIDLINK_BOOTSTRAP_ADMIN_PASSWORD=`로 비운 뒤 `docker compose up -d backend`를 실행합니다. 생성한 계정은 계속 사용할 수 있습니다.
+
+#### 실제 정부24 수집과 Resend 수신 확인
+
+1. [정부24 수집 상태](http://localhost:8080/api/v1/collections/gov24/status)에서 오늘 한국 날짜의 `collectionDate`, `enabled: true`, `status: COMPLETED`와 `readCount`를 확인합니다. 한국시간 03:00 이후 그날 성공 이력이 없으면 백엔드가 자동 수집합니다. `NOT_DUE`이면 예정 시각 이후 확인하고, `PENDING` 또는 `STARTED`이면 완료 후 다시 조회합니다. 실패하면 `docker compose logs --tail=100 backend`에서 수집 오류를 확인합니다. 수집 완료 후 [정책 목록](http://localhost:3000/policies)에서 실제 정책을 검색합니다.
+2. [가입 화면](http://localhost:3000/auth)에서 허용 목록에 넣은 주소로 인증 메일을 요청하고, 받은 코드로 가입합니다. 로그인한 뒤 **내 프로필**을 저장합니다. 계정 인증 메일과 브리핑 메일은 각각 발송 설정과 수신 허용 목록을 사용합니다.
+3. 반복 브리핑은 [브리핑 권한 설정](#11-브리핑-권한과-예약-발송-확인)의 관리자 요청을 사용합니다. 로컬에서는 `docker compose exec postgres psql -U aidlink -d aidlink`로 PostgreSQL에 접속해 해당 절의 사용자 ID 조회 SQL을 실행합니다. `.env`에서 `POSTGRES_USER`나 `POSTGRES_DB`를 바꿨다면 명령에도 같은 값을 사용합니다. 무료 1회 체험에는 반복 권한이 필요하지 않습니다.
+4. 수신 계정으로 [정책 브리핑](http://localhost:3000/briefings)을 열어 한국시간 기준 요일과 시간을 지정하고 **이메일로도 받기**에 동의해 저장합니다. 화면에 표시된 다음 예약 시각까지 백엔드를 켜 둡니다. 예약이 실행되면 웹 보고서와 PDF 다운로드를 열어 보고, 발송 이력과 실제 수신함에서 첨부 PDF를 확인합니다.
+
+확인이 끝나면 `docker compose stop`으로 컨테이너를 중지합니다. 같은 명령으로 다시 빌드·실행하면 기존 로컬 데이터베이스를 사용할 수 있습니다.
+
+## AWS 배포 안내서
 
 AIDLINK는 공공지원 정책을 검색하고 사용자 프로필과 정책 조건을 비교하는 서비스입니다. 이 문서는 **AWS EC2에 Docker 컨테이너를 배포하고 RDS PostgreSQL을 연결하는 과정**을 설명합니다. 명령어의 `YOUR_...`는 실제 값으로 바꿉니다.
 
@@ -118,13 +206,15 @@ git clone https://github.com/YOUR_GITHUB_ID/aidlink.git
 cd aidlink
 ```
 
-Terraform이 사용할 AWS CLI 프로필 또는 환경변수 인증을 설정하고, 실행 대상 계정과 리전을 확인합니다.
+Terraform을 실행할 Bash에서 AWS 인증을 준비합니다. 이름 있는 AWS CLI 프로필을 사용하는 경우 프로필 이름을 아래에 넣습니다. IAM Identity Center를 쓴다면 처음 한 번 `aws configure sso --profile aidlink-deploy`로 프로필을 설정하고, 세션이 만료될 때 `aws sso login --profile aidlink-deploy`로 다시 로그인합니다.
 
 ```bash
+export AWS_PROFILE=aidlink-deploy
+export AWS_REGION=ap-northeast-2
 aws sts get-caller-identity
 ```
 
-Terraform의 `aws_account_id`에는 위 명령의 계정 ID를 지정합니다. 이름 있는 프로필을 사용한다면 위 명령에 `--profile YOUR_PROFILE`을 붙이고 `production.tfvars`의 `aws_profile`에도 같은 프로필 이름을 지정합니다. 환경변수 인증을 사용하면 `aws_profile=null`을 유지합니다. AWS 자격 증명은 앱의 `.env.aws`에 넣지 않습니다.
+Terraform의 `aws_account_id`에는 출력의 `Account` 값을 입력합니다. 이름 있는 프로필은 `production.tfvars`의 `aws_profile`에도 같은 이름을 넣습니다. `AWS_PROFILE`을 내보낸 같은 Bash에서 `terraform init`부터 실행해야 S3 백엔드도 그 프로필을 사용합니다. 이미 환경변수 인증이나 AWS 기본 프로필로 접속하는 경우에는 `aws_profile=null`을 사용하고, 위 `AWS_PROFILE` 지정 없이 같은 셸에서 `aws sts get-caller-identity`로 확인합니다. AWS 자격 증명은 앱의 `.env.aws`에 넣지 않습니다.
 
 SSH 키가 없다면 생성합니다. 개인키를 Git에 넣지 않습니다.
 
@@ -136,15 +226,15 @@ ssh-keygen -t ed25519 -f ~/.ssh/aidlink
 
 Terraform으로 만들 앱 인프라와 별도로, 상태를 저장할 S3 버킷을 먼저 만듭니다. 버킷 이름은 전 세계에서 고유해야 합니다.
 
-1. AWS S3 콘솔에서 서울 리전의 버킷을 만듭니다. 예: `YOUR_UNIQUE_AIDLINK_TFSTATE`.
+1. AWS S3 콘솔에서 서울 리전에 고유한 이름의 버킷을 만듭니다. 예를 들어 `aidlink-tfstate-<고유접미사>`를 사용합니다.
 2. **모든 퍼블릭 액세스 차단**을 켜고 유지합니다.
 3. 기본 암호화(SSE-S3 등)와 버킷 버전 관리를 활성화합니다.
-4. Terraform 실행 주체에 해당 상태 경로 읽기·쓰기와 잠금 파일 생성·삭제 권한을 부여합니다.
+4. Terraform 실행 주체에 버킷 목록 조회(`s3:ListBucket`), 상태 객체 읽기·쓰기(`s3:GetObject`, `s3:PutObject`), 잠금 객체(`production/terraform.tfstate.tflock`) 읽기·쓰기·삭제 권한을 부여합니다.
 
 `infra/aws/terraform/backend.hcl`을 로컬에서 만들고 아래 내용을 본인 S3 값으로 수정합니다.
 
 ```hcl
-bucket       = "YOUR_UNIQUE_AIDLINK_TFSTATE"
+bucket       = "your-unique-aidlink-tfstate"
 key          = "production/terraform.tfstate"
 region       = "ap-northeast-2"
 encrypt      = true
@@ -155,7 +245,7 @@ use_lockfile = true
 
 ## 5. EC2와 RDS 생성
 
-`cp infra/aws/terraform/terraform.tfvars.example infra/aws/terraform/production.tfvars`로 복사한 뒤 본인의 값을 입력합니다. 기본 VPC와 서울 기본 서브넷이 없는 계정은 먼저 해당 네트워크를 준비해야 합니다.
+`cp infra/aws/terraform/terraform.tfvars.example infra/aws/terraform/production.tfvars`로 복사한 뒤 본인의 값을 입력합니다. 이 구성은 서울 리전의 기본 VPC를 조회합니다. 지정한 `availability_zone`에 EC2용 기본 서브넷이 있어야 하고, RDS 서브넷 그룹에는 서로 다른 가용 영역의 서브넷이 두 곳 이상 필요합니다. 누락된 기본 VPC나 기본 서브넷은 `terraform plan` 전에 준비합니다.
 
 ```hcl
 aws_profile       = null
@@ -204,20 +294,11 @@ Docker 소켓 권한 오류가 나면 로그아웃 후 다시 SSH로 접속합�
 
 ## 6. 서버 환경 변수와 도메인 준비
 
-로컬 저장소에서 통합 예시를 복사해 값을 채웁니다. 이미 작성한 `.env.aws`가 있다면 새 인프라 값이 모두 반영됐는지 확인한 후 같은 위치에 전송합니다.
+로컬 저장소에서 통합 예시를 복사합니다. 이미 작성한 `.env.aws`가 있다면 아래 설정을 그 파일에 반영합니다.
 
 ```bash
 cp .env.aws.example .env.aws
 chmod 600 .env.aws
-# 편집기로 .env.aws의 도메인·DB·초기 관리자 계정 등 필요한 값을 입력
-scp -i ~/.ssh/aidlink .env.aws ubuntu@YOUR_EC2_PUBLIC_IP:/opt/aidlink/.env.aws
-```
-
-서버에서는 다음을 확인합니다. 아래 명령은 **EC2 안에서** 실행합니다.
-
-```bash
-umask 077
-chmod 600 /opt/aidlink/.env.aws
 ```
 
 최소 입력 내용:
@@ -237,6 +318,31 @@ AIDLINK_GOV24_SCHEDULING_ENABLED=true
 - 공개 프론트엔드 변수나 GitHub 코드·Actions 로그에 DB 비밀번호와 API 키를 넣지 않습니다.
 - 경량 Compose가 JVM, DB 풀, Secure Cookie·동일 출처 API·공개 계정 링크 URL·03:00 수집 시각을 설정합니다. 이 값들을 환경 파일에서 중복 지정하지 않습니다.
 
+### 가입 메일 및 브리핑 수신 범위
+
+실제 메일을 사용할 때는 `.env.aws`의 기존 항목을 아래 값으로 바꿉니다. Resend에서 인증된 도메인의 발신 주소와 그 주소로 발송할 수 있는 API 키를 사용합니다. 처음에는 계정 인증 메일과 브리핑 메일의 수신 주소를 각각 지정합니다. 아래 예에서는 같은 테스트 주소를 두 목록에 넣습니다. 여러 주소는 쉼표로 구분합니다.
+
+```dotenv
+AIDLINK_SMTP_HOST=smtp.resend.com
+AIDLINK_SMTP_PORT=587
+AIDLINK_SMTP_USERNAME=resend
+AIDLINK_SMTP_PASSWORD='YOUR_RESEND_API_KEY'
+AIDLINK_SMTP_AUTH=true
+AIDLINK_SMTP_STARTTLS=true
+AIDLINK_MAIL_ALLOW_ANY_RECIPIENT=false
+AIDLINK_ACCOUNT_MAIL_FROM=noreply@notify.example.com
+AIDLINK_ACCOUNT_MAIL_ALLOWED_RECIPIENTS=reviewer@example.com
+AIDLINK_BRIEFING_MAIL_FROM=noreply@notify.example.com
+AIDLINK_BRIEFING_MAIL_ALLOWED_RECIPIENTS=reviewer@example.com
+AIDLINK_ACCOUNT_MAIL_ENABLED=true
+AIDLINK_REGISTRATION_ENABLED=true
+AIDLINK_BRIEFING_SCHEDULING_ENABLED=true
+AIDLINK_BRIEFING_MAIL_ENABLED=true
+AIDLINK_BRIEFING_MAIL_SCHEDULING_ENABLED=true
+```
+
+`AIDLINK_MAIL_ALLOW_ANY_RECIPIENT=false`이면 각 허용 목록이 비어 있는 경우 해당 종류의 메일 발송이 차단됩니다. 신규 가입을 열지 않으려면 `AIDLINK_REGISTRATION_ENABLED=false`를 사용합니다. 웹 브리핑과 PDF만 사용할 경우 `AIDLINK_BRIEFING_SCHEDULING_ENABLED=true`를 유지하고 브리핑 메일 관련 두 활성화 값을 `false`로 둡니다. 이후 수신 범위를 확대할 때는 [인증된 발신 도메인 설정](#인증된-발신-도메인으로-수신-대상-확대)을 따릅니다.
+
 ### 새 DB의 최초 로그인 계정
 
 새 DB에는 기본 사용자나 공용 비밀번호가 없습니다. 메일 없이 최초 로그인 계정을 만들려면 **본인 새 DB에서만** `.env.aws`에 아래 값을 지정해 최초 배포합니다.
@@ -247,15 +353,14 @@ AIDLINK_BOOTSTRAP_ADMIN_EMAIL=YOUR_TEST_LOGIN_EMAIL
 AIDLINK_BOOTSTRAP_ADMIN_PASSWORD='YOUR_UNIQUE_PASSWORD_AT_LEAST_12_CHARACTERS'
 ```
 
-최초 기동이 완료되면 같은 파일의 `ENABLED=false`로 바꾸고 `PASSWORD=`를 비운 뒤 backend를 재생성합니다.
+### 설정 파일 전송 및 DNS 연결
+
+도메인·DB·사용할 외부 서비스·초기 계정 설정을 완료한 `.env.aws`를 EC2에 전송합니다.
 
 ```bash
-cd /opt/aidlink
-docker compose --env-file .env.aws --env-file .env.images -f docker-compose.aws-lean.yml up -d --no-build --force-recreate backend
-bash infra/aws/deploy-monitoring.sh
+scp -i ~/.ssh/aidlink .env.aws ubuntu@YOUR_EC2_PUBLIC_IP:/opt/aidlink/.env.aws
+ssh -i ~/.ssh/aidlink ubuntu@YOUR_EC2_PUBLIC_IP 'chmod 600 /opt/aidlink/.env.aws'
 ```
-
-그 뒤 HTTPS `/auth`에서 지정한 이메일·비밀번호로 로그인합니다. 이 초기화 옵션을 계속 켜면 기동 때마다 해당 이메일의 비밀번호를 다시 설정하며 기존 계정도 관리자로 변경하므로, 생성 후에는 반드시 끕니다. 일반 사용자 가입은 SMTP 설정과 이메일 인증을 준비한 뒤 별도로 엽니다.
 
 DuckDNS 대시보드에서 본인 서브도메인의 IPv4를 Terraform의 `public_ip`로 바꾸고 저장합니다. 별도 DNS 서비스라면 도메인의 A 레코드를 같은 IP로 설정합니다. 사용하지 않는 AAAA 레코드가 다른 서버를 가리키지 않는지도 확인합니다.
 
@@ -358,6 +463,15 @@ curl -fsS 'https://YOUR_DOMAIN/api/v1/policies/search?page=0&size=5'
 
 외부의 `/actuator/*`는 Caddy가 의도적으로 404를 반환합니다. 위 내부 loopback 주소로 상태를 검사합니다. `NEXT_PUBLIC_API_BASE_URL`을 별도 외부 백엔드 주소로 바꾸지 않고 동일 도메인의 `/api/*`를 사용합니다.
 
+초기 관리자 생성을 켠 경우 HTTPS `/auth`에서 지정한 계정으로 로그인합니다. 계정 생성과 로그인을 확인한 뒤 EC2의 `/opt/aidlink/.env.aws`에서 `AIDLINK_BOOTSTRAP_ADMIN_ENABLED=false`로 바꾸고 `AIDLINK_BOOTSTRAP_ADMIN_PASSWORD=`를 비웁니다. 이 옵션이 켜져 있으면 기동 때마다 지정한 계정의 비밀번호와 관리자 권한을 다시 설정합니다. 변경 후 backend를 재생성하고 다시 로그인합니다.
+
+```bash
+cd /opt/aidlink
+docker compose --env-file .env.aws --env-file .env.images -f docker-compose.aws-lean.yml up -d --no-build --force-recreate backend
+```
+
+모니터링을 켰다면 컨테이너 로그 경로를 갱신하도록 `bash infra/aws/deploy-monitoring.sh`도 실행합니다.
+
 ## 10. 정부24 정책 수집
 
 ### 인증키 준비
@@ -411,7 +525,42 @@ AI Studio에서 무료 등급과 모델을 확인한 뒤 로컬 `.env` 또는 �
 
 `AIDLINK_GEMINI_MAX_CALLS_PER_DAY`의 기본값은 백엔드 프로세스당 최근 24시간 5회입니다. 실패한 호출도 계산하며 1~20 범위에서 설정합니다. 재기동 시 앱 카운터는 초기화되므로 프로젝트의 실제 무료 한도도 확인합니다. 입력과 출력 크기를 제한하며 사용자 프로필이나 메일을 모델에 전송하지 않습니다.
 
-## 11. 수정과 재배포
+## 11. 브리핑 권한과 예약 발송 확인
+
+1. HTTPS `/auth`에서 브리핑에 사용할 계정을 이메일 인증으로 가입하고 로그인합니다. **내 프로필**에서 정책 선별에 사용할 정보를 저장합니다. 무료 계정은 1회 체험을 사용할 수 있습니다.
+2. 매주 생성되는 브리핑을 사용하려면 대상 계정에 반복 브리핑 권한을 부여합니다. EC2에 접속해 대상 계정의 숫자 ID를 조회합니다. `psql`이 없다면 EC2에서 `sudo apt-get install -y postgresql-client`로 설치합니다. 아래 접속 정보에는 `.env.aws`에 지정한 RDS 호스트, DB 이름, DB 사용자를 입력합니다. 비밀번호는 `psql` 프롬프트에서 입력합니다.
+
+   ```bash
+   psql -W "host=YOUR_RDS_ENDPOINT port=5432 dbname=aidlink user=aidlink_admin sslmode=require"
+   ```
+
+   `psql`에서 예시 이메일을 실제 가입 주소로 바꿔 조회합니다. ID를 확인한 뒤 `\q`로 종료합니다.
+
+   ```sql
+   SELECT id FROM app_user WHERE lower(email) = lower('reviewer@example.com');
+   ```
+
+3. 초기 관리자 계정으로 배포 사이트에 로그인한 브라우저에서 개발자 도구의 콘솔을 엽니다. 아래 `123`을 조회한 ID로 바꿔 실행합니다. 현재 로그인 세션을 사용하고 요청에 CSRF 토큰을 함께 보냅니다.
+
+   ```javascript
+   const userId = 123;
+   const csrf = await fetch('/api/v1/auth/csrf', { cache: 'no-store' });
+   if (!csrf.ok) throw new Error(`CSRF 요청 실패: ${csrf.status}`);
+   const { headerName, token } = await csrf.json();
+   const response = await fetch(`/api/v1/admin/briefing-access/${userId}`, {
+     method: 'PUT',
+     headers: { 'Content-Type': 'application/json', [headerName]: token },
+     body: JSON.stringify({ enabled: true }),
+   });
+   if (!response.ok) throw new Error(`브리핑 권한 설정 실패: ${response.status}`);
+   console.log(await response.json());
+   ```
+
+   응답에서 `subscribed: true`를 확인합니다. 이 권한은 반복 브리핑 이용을 활성화합니다.
+
+4. 대상 계정으로 로그인해 **정책 브리핑**에서 한국시간 기준 요일과 시간을 저장합니다. 이메일도 받으려면 인증된 수신 주소로 **이메일로도 받기**에 동의합니다. 설정 시간이 지난 뒤 보고서 열람과 PDF 다운로드를 확인하고, 메일을 활성화했다면 발송 이력과 실제 수신함을 함께 확인합니다.
+
+## 12. 수정과 재배포
 
 ```text
 dev에서 수정·검증 → dev push → main으로 병합
@@ -490,7 +639,7 @@ AIDLINK_BRIEFING_MAIL_FROM=noreply@notify.example.com
 
 발신 주소 도메인이 설정과 정확히 일치해야 합니다. 빈 도메인·다른 발신 도메인·기본 `resend.dev`를 일반 발송 모드로 설정하면 발송을 차단합니다. 이 값은 운영자가 Resend 검증 결과를 확인한 뒤 입력하는 설정이며 앱이 DNS나 Resend 상태를 실시간 조회한다는 뜻은 아닙니다. 수신 대상 확대는 이메일 인증·구독 권한·건별 수신 동의·요청 제한·중복 방지·취소 검사를 생략하지 않습니다. 실제 DNS 값은 Resend가 해당 도메인에 생성한 값을 사용하며 임의 예시 값을 게시하지 않습니다.
 
-## 12. 문제 해결과 운영 종료
+## 13. 문제 해결과 운영 종료
 
 | 증상 | 확인할 내용 |
 | --- | --- |

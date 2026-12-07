@@ -20,19 +20,6 @@ services:
       retries: 10
     restart: unless-stopped
 
-  redis:
-    image: redis:8.6.6-alpine
-    container_name: aidlink-redis
-    command: ["redis-server", "--save", "", "--appendonly", "no", "--maxmemory", "256mb", "--maxmemory-policy", "allkeys-lru"]
-    ports:
-      - "6379:6379"
-    healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
-      interval: 5s
-      timeout: 3s
-      retries: 10
-    restart: unless-stopped
-
   backend:
     build:
       context: ./backend
@@ -43,9 +30,7 @@ services:
       AIDLINK_DB_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-aidlink}
       AIDLINK_DB_USERNAME: ${POSTGRES_USER:-aidlink}
       AIDLINK_DB_PASSWORD: ${POSTGRES_PASSWORD:-aidlink_dev}
-      AIDLINK_REDIS_ENABLED: "true"
-      AIDLINK_REDIS_HOST: redis
-      AIDLINK_REDIS_PORT: "6379"
+      AIDLINK_REDIS_ENABLED: "false"
       AIDLINK_OTLP_TRACING_ENABLED: "true"
       AIDLINK_OTLP_TRACING_ENDPOINT: http://tempo:4318/v1/traces
       AIDLINK_TRACE_SAMPLE_RATE: ${AIDLINK_TRACE_SAMPLE_RATE:-0.1}
@@ -103,8 +88,6 @@ services:
       - aidlink-account-erasure-ledger:/app/private
     depends_on:
       postgres:
-        condition: service_healthy
-      redis:
         condition: service_healthy
       tempo:
         condition: service_started
