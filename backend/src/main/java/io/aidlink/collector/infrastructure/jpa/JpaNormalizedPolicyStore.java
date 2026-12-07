@@ -66,12 +66,8 @@ public class JpaNormalizedPolicyStore implements NormalizedPolicyStore {
                         normalized.sourceUpdatedAt()
                 ));
 
-        PolicyAnalysisStatus nextStatus = changeType == CollectionChangeType.UPDATED
-                && existing.map(PolicyEntity::getAnalysisStatus)
-                .orElse(PolicyAnalysisStatus.RAW) == PolicyAnalysisStatus.HUMAN_VERIFIED
-                ? PolicyAnalysisStatus.REVIEW_REQUIRED
-                : normalized.analysisStatus();
-        policy.update(
+        // The raw snapshot can change without changing the facts reviewed for eligibility.
+        boolean factsChanged = existing.isPresent() && policy.updateFromSource(
                 normalized.name(),
                 normalized.provider(),
                 normalized.category(),
@@ -85,9 +81,11 @@ public class JpaNormalizedPolicyStore implements NormalizedPolicyStore {
                 normalized.requiredDocuments(),
                 normalized.applicationUrl(),
                 normalized.sourceUrl(),
-                nextStatus,
                 normalized.sourceUpdatedAt()
         );
+        if (factsChanged && policy.getAnalysisStatus() != PolicyAnalysisStatus.RAW) {
+            policy.markReviewRequired();
+        }
         policy.markSeen(collectedAt);
         PolicyEntity savedPolicy = policyRepository.save(policy);
 
@@ -102,7 +100,7 @@ public class JpaNormalizedPolicyStore implements NormalizedPolicyStore {
                 ));
         source.update(normalized.sourceUrl(), collectedAt);
         sourceRepository.save(source);
-        if (changeType == CollectionChangeType.UPDATED) {
+        if (factsChanged) {
             reviewQueue.enqueue(
                     savedPolicy.getId(),
                     AdminReviewReason.POLICY_CHANGED,
