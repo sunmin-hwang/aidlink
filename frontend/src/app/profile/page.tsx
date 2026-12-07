@@ -13,7 +13,7 @@ import {
   REGION_OPTIONS,
   STUDENT_STATUS_OPTIONS,
 } from "../../lib/policy-display";
-import { loadProfile, saveProfile } from "../../lib/profile-storage";
+import { loadGuestProfile, saveGuestProfile } from "../../lib/profile-storage";
 import { FeedbackState } from "../../components/FeedbackState";
 import type {
   BusinessStatus,
@@ -54,18 +54,16 @@ export default function ProfilePage() {
   const load = useCallback(async () => {
     const requestId = ++requestSequence.current;
     setLoadState("loading");
-    const stored = loadProfile();
     try {
-      const session = await apiFetch<{ authenticated: boolean }>("/api/v1/auth/me");
+      const session = await apiFetch<{ authenticated: boolean }>("/api/v1/auth/me", { cache: "no-store" });
       if (requestSequence.current !== requestId) return;
       setAuthenticated(session.authenticated);
       if (!session.authenticated) {
-        setProfile(stored ?? emptyProfile);
+        setProfile(loadGuestProfile() ?? emptyProfile);
       } else {
-        const serverProfile = await apiFetch<UserProfile>("/api/v1/me/profile");
+        const serverProfile = await apiFetch<UserProfile>("/api/v1/me/profile", { cache: "no-store" });
         if (requestSequence.current !== requestId) return;
-        const hasServerValue = Object.values(serverProfile).some((value) => value !== null && value !== "");
-        setProfile(hasServerValue ? serverProfile : stored ?? serverProfile);
+        setProfile(serverProfile);
       }
       setLoadState("ready");
     } catch (caught) {
@@ -102,10 +100,9 @@ export default function ProfilePage() {
         });
         if (requestSequence.current !== requestId) return;
         setProfile(persisted);
-        saveProfile(persisted);
         setMessage("프로필을 저장했습니다.");
       } else {
-        if (!saveProfile(profile)) {
+        if (!saveGuestProfile(profile)) {
           setMessage("브라우저에 저장하지 못했습니다. 로그인 후 다시 시도해 주세요.");
           return;
         }

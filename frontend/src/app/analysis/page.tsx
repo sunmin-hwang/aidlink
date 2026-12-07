@@ -6,7 +6,6 @@ import { AnalysisCard } from "../../components/AnalysisCard";
 import { apiFetch, ApiError } from "../../lib/api";
 import { paginationItems } from "../../lib/pagination";
 import { eligibilityLabel, REGION_OPTIONS } from "../../lib/policy-display";
-import { loadProfile, saveProfile } from "../../lib/profile-storage";
 import { FeedbackState } from "../../components/FeedbackState";
 import { analysisHref, readAnalysisLocation, initialAnalysisFilters as initialFilters, type AnalysisFilters, type AnalysisLocation } from "../../lib/analysis-links";
 import type {
@@ -47,13 +46,11 @@ export default function AnalysisPage() {
     setProfileState("loading");
     setError(null);
     try {
-      const serverProfile = await apiFetch<UserProfile>("/api/v1/me/profile");
+      const serverProfile = await apiFetch<UserProfile>("/api/v1/me/profile", { cache: "no-store" });
       if (sequence !== profileSequence.current) return;
       const hasValues = Object.values(serverProfile).some(value => value !== null && value !== "");
-      const resolved = hasValues ? serverProfile : loadProfile();
-      if (hasValues) saveProfile(serverProfile);
-      setProfile(resolved);
-      setProfileState(resolved ? "ready" : "missing");
+      setProfile(hasValues ? serverProfile : null);
+      setProfileState(hasValues ? "ready" : "missing");
     } catch (caught) {
       if (sequence !== profileSequence.current) return;
       setError(caught instanceof ApiError && caught.status === 401

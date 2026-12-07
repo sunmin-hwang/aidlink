@@ -8,25 +8,25 @@ const require = createRequire(import.meta.url);
 const code = ts.transpileModule(readFileSync(new URL("../src/lib/profile-storage.ts", import.meta.url), "utf8"), {
   compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
 }).outputText;
-function storageModule(storage, profile = { regionCode: "SEOUL" }) {
+function storageModule(storage) {
   const module = { exports: {} };
-  new Function("require", "module", "exports", "window", code)((name) => name === "./api" ? { apiFetch: async () => profile } : require(name), module, module.exports, { localStorage: storage });
+  new Function("require", "module", "exports", "window", code)(require, module, module.exports, { localStorage: storage });
   return module.exports;
 }
-test("blocked browser storage does not throw and server profiles still load", async () => {
+test("blocked guest browser storage does not throw", () => {
   const api = storageModule({ getItem() { throw new Error("blocked"); }, setItem() { throw new Error("blocked"); } });
-  assert.equal(api.loadProfile(), null);
-  assert.equal(api.saveProfile({ regionCode: "SEOUL" }), false);
-  assert.deepEqual(await api.loadEffectiveProfile(), { regionCode: "SEOUL" });
+  assert.equal(api.loadGuestProfile(), null);
+  assert.equal(api.saveGuestProfile({ regionCode: "SEOUL" }), false);
 });
-test("cache write failure never replaces a successful server profile with older browser data", async () => {
-  const api = storageModule({ getItem: () => JSON.stringify({ regionCode: "BUSAN" }), setItem() { throw new Error("quota"); } });
-  assert.deepEqual(await api.loadEffectiveProfile(), { regionCode: "SEOUL" });
+test("the guest draft never reads the legacy cache containing account profiles", () => {
+  const values = new Map([["aidlink.profile.v1", JSON.stringify({ regionCode: "BUSAN" })]]);
+  const api = storageModule({ getItem: (key) => values.get(key) });
+  assert.equal(api.loadGuestProfile(), null);
 });
-test("normal browser cache preserves zero values and malformed JSON is recoverable", () => {
+test("the guest draft preserves zero values and ignores malformed JSON", () => {
   let value = "broken";
   const api = storageModule({ getItem: () => value, setItem(_key, next) { value = next; } });
-  assert.equal(api.loadProfile(), null);
-  assert.equal(api.saveProfile({ personalMonthlyIncome: 0 }), true);
-  assert.deepEqual(api.loadProfile(), { personalMonthlyIncome: 0 });
+  assert.equal(api.loadGuestProfile(), null);
+  assert.equal(api.saveGuestProfile({ personalMonthlyIncome: 0 }), true);
+  assert.deepEqual(api.loadGuestProfile(), { personalMonthlyIncome: 0 });
 });

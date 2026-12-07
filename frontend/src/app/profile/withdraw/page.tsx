@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { apiFetch, ApiError } from "../../../lib/api";
-import { PROFILE_STORAGE_KEY } from "../../../lib/profile-storage";
+import { LEGACY_PROFILE_STORAGE_KEY } from "../../../lib/profile-storage";
 
 export default function WithdrawalPage() {
   const [password,setPassword]=useState("");
@@ -19,7 +19,7 @@ export default function WithdrawalPage() {
       const result=await apiFetch<{deletionDueAt:string}>("/api/v1/me/withdrawal",{
         method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({password,acknowledged}),
       });
-      window.localStorage.removeItem(PROFILE_STORAGE_KEY);
+      window.localStorage.removeItem(LEGACY_PROFILE_STORAGE_KEY);
       window.dispatchEvent(new Event("aidlink:session-ended"));
       setDeadline(result.deletionDueAt);setAcknowledged(false);
     } catch(caught) {setError(caught instanceof ApiError?caught.message:"탈퇴 요청을 처리하지 못했습니다. 잠시 후 다시 시도해 주세요.");}

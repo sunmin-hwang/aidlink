@@ -56,6 +56,11 @@ test("profile lookup failure never analyzes a stale browser profile and can be r
   button(h, "다시 불러오기").props.onClick(); await setImmediate();
   assert.equal(button(h, "현재 조건 분석").props.disabled, false);
 });
+test("an empty account profile blocks analysis even if there is old browser profile data", async () => {
+  const h = harness([{ regionCode: null }], { regionCode: "BUSAN" }); h.start(); await setImmediate();
+  assert.equal(button(h, "현재 조건 분석").props.disabled, true);
+  assert.equal(h.calls.length, 1);
+});
 test("failed pagination hides stale cards and retries the same page and filters", async () => {
   const h = harness([profile, result(), result(), new ApiError(503), result(1)]); h.start(); await setImmediate();
   await button(h, "현재 조건 분석").props.onClick();

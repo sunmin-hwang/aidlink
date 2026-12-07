@@ -109,6 +109,11 @@ test("failed profile lookup blocks comparison even with a stale local profile", 
   button(h, "프로필 다시 불러오기").props.onClick(); await setImmediate();
   assert.equal(button(h, "변경 전후 비교").props.disabled, false);
 });
+test("an empty account profile blocks simulation even if there is old browser profile data", async () => {
+  const h = harness([{ regionCode: null }], { regionCode: "BUSAN" }); h.start(); await setImmediate();
+  assert.equal(button(h, "변경 전후 비교").props.disabled, true);
+  assert.equal(h.calls.length, 1);
+});
 test("a failed result page hides old cards and retries the identical filters and body", async () => {
   const h = harness([profile, result(), result(), new ApiError(503), result(1)]); h.start(); await setImmediate(); await submit(h);
   select(h, "변화 상태").props.onChange({ target: { value: "NEWLY_ELIGIBLE" } }); await setImmediate();

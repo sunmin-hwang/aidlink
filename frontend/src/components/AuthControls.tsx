@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { apiFetch } from "../lib/api";
+import { apiFetch, SESSION_CHANGE_STORAGE_KEY } from "../lib/api";
 
 type Session = { authenticated: boolean; roles: string[] };
 
@@ -15,13 +15,23 @@ export function useHeaderSession() {
       controller.abort();
       setSession({ authenticated: false, roles: [] });
     };
+    const reloadOnSessionChange = (event: StorageEvent) => {
+      if (event.key === SESSION_CHANGE_STORAGE_KEY) window.location.reload();
+    };
+    const reloadRestoredPage = (event: PageTransitionEvent) => {
+      if (event.persisted) window.location.reload();
+    };
     window.addEventListener("aidlink:session-ended", clearSession);
+    window.addEventListener("storage", reloadOnSessionChange);
+    window.addEventListener("pageshow", reloadRestoredPage);
     apiFetch<Session>("/api/v1/auth/me", { signal: controller.signal, cache: "no-store" })
       .then(value => { if (!controller.signal.aborted) setSession(value); })
       .catch(() => { if (!controller.signal.aborted) clearSession(); });
     return () => {
       controller.abort();
       window.removeEventListener("aidlink:session-ended", clearSession);
+      window.removeEventListener("storage", reloadOnSessionChange);
+      window.removeEventListener("pageshow", reloadRestoredPage);
     };
   }, []);
 

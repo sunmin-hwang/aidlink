@@ -26,7 +26,7 @@ function harness(responses, { localWritable = true, stored = { regionCode: "BUSA
     if (name === "react") return react;
     if (name === "next/link") return { __esModule: true, default: "a" };
     if (name.endsWith("api")) return { ApiError, apiFetch: async (url, options) => { calls.push([url, options]); const result = responses.shift(); if (result instanceof Error) throw result; return result; } };
-    if (name.endsWith("profile-storage")) return { loadProfile: () => stored, saveProfile(value) { writes.push(value); return localWritable; } };
+    if (name.endsWith("profile-storage")) return { loadGuestProfile: () => stored, saveGuestProfile(value) { writes.push(value); return localWritable; } };
     if (name.endsWith("policy-display")) return new Proxy({}, { get: () => [] });
     if (name.endsWith("FeedbackState")) return { FeedbackState: "feedback" };
     return require(name);
@@ -44,6 +44,15 @@ const form = (h) => nodes(h.render(), (node) => node.type === "form")[0];
 const message = (h, role) => nodes(h.render(), (node) => node.props.role === role)[0];
 const event = { preventDefault() {} };
 
+test("an account with an empty server profile never displays or submits a guest profile", async () => {
+  const empty = { birthDate: null, regionCode: null, employmentStatus: null };
+  const h = harness([session, empty, empty]);
+  h.start(); await setImmediate();
+  assert.equal(nodes(form(h), (node) => node.type === "select")[0].props.value, "");
+  await form(h).props.onSubmit(event);
+  assert.deepEqual(JSON.parse(h.calls.at(-1)[1].body), empty);
+  assert.equal(h.writes.length, 0);
+});
 test("failed authenticated load never exposes an empty or browser-only editable form", async () => {
   const h = harness([session, new ApiError(503), session, profile]); h.start(); await setImmediate();
   assert.equal(form(h), undefined);
@@ -61,7 +70,7 @@ test("failed save keeps the input including zero and never caches unconfirmed da
   assert.ok(message(h, "alert")); assert.equal(h.writes.length, 0);
   assert.equal(JSON.parse(h.calls.at(-1)[1].body).personalMonthlyIncome, 0);
   await form(h).props.onSubmit(event);
-  assert.equal(h.writes[0].personalMonthlyIncome, 0); assert.ok(message(h, "status"));
+  assert.equal(h.writes.length, 0); assert.ok(message(h, "status"));
 });
 test("rapid duplicate saves issue one PUT and disable profile editing while pending", async () => {
   let release; const pending = new Promise((resolve) => { release = resolve; });

@@ -4,6 +4,8 @@ export const clientApiBaseUrl =
 export const serverApiBaseUrl =
   process.env.BACKEND_API_BASE_URL || clientApiBaseUrl || "http://localhost:8080";
 
+export const SESSION_CHANGE_STORAGE_KEY = "aidlink.session-change";
+
 export class ApiError extends Error {
   constructor(
     message: string,
@@ -56,6 +58,15 @@ export async function apiFetch<T>(
     headers,
     credentials: "include",
   });
-  return parseApiResponse<T>(response);
+  const result = await parseApiResponse<T>(response);
+  if (method === "POST" && typeof window !== "undefined" &&
+      ["/api/v1/auth/login", "/api/v1/auth/logout", "/api/v1/me/withdrawal"].includes(path)) {
+    try {
+      window.localStorage.setItem(SESSION_CHANGE_STORAGE_KEY, String(Math.random()));
+    } catch {
+      // Authentication still works when browser storage is unavailable.
+    }
+  }
+  return result;
 }
 

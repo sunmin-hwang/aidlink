@@ -7,7 +7,6 @@ import { FeedbackState } from "../../components/FeedbackState";
 import { apiFetch, ApiError } from "../../lib/api";
 import { paginationItems } from "../../lib/pagination";
 import { HOUSEHOLD_TYPE_OPTIONS, HOUSING_TYPE_OPTIONS, REGION_OPTIONS, conditionValueLabel, simulationChangeLabel } from "../../lib/policy-display";
-import { loadProfile, saveProfile } from "../../lib/profile-storage";
 import { MAX_SIMULATION_COUNT, simulationChanges, simulationInputError, type SimulationDraft } from "../../lib/simulation-input";
 import { initialSimulationFilters as initialFilters, readSimulationHistory, saveSimulationHistory, type SimulationFilters, type SimulationHistory } from "../../lib/simulation-history";
 import type { SimulationChangeStatus, SimulationResult, SimulationSort, UserProfile } from "../../lib/types";
@@ -54,13 +53,11 @@ export default function SimulationPage() {
     setProfileState("loading");
     setError(null);
     try {
-      const serverProfile = await apiFetch<UserProfile>("/api/v1/me/profile");
+      const serverProfile = await apiFetch<UserProfile>("/api/v1/me/profile", { cache: "no-store" });
       if (sequence !== profileSequence.current) return;
       const hasValues = Object.values(serverProfile).some(value => value !== null && value !== "");
-      const resolved = hasValues ? serverProfile : loadProfile();
-      if (hasValues) saveProfile(serverProfile);
-      setProfile(resolved);
-      setProfileState(resolved ? "ready" : "missing");
+      setProfile(hasValues ? serverProfile : null);
+      setProfileState(hasValues ? "ready" : "missing");
     } catch (caught) {
       if (sequence !== profileSequence.current) return;
       setProfile(null);
