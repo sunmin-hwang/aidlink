@@ -31,7 +31,9 @@ export default function ChangePasswordPage() {
   }, []);
 
   useEffect(() => {
-    if (done) heading.current?.focus();
+    if (!done) return;
+    heading.current?.focus({ preventScroll: true });
+    window.scrollTo({ top: 0, behavior: "instant" });
   }, [done]);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
