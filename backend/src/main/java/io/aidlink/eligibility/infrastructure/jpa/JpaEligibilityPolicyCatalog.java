@@ -31,7 +31,7 @@ public class JpaEligibilityPolicyCatalog implements EligibilityPolicyCatalog {
     private final PolicyJpaRepository repository;
     private final RuleJsonMapper ruleJsonMapper;
     private final TransactionTemplate snapshotTransaction;
-    private volatile AnalysisRulesSnapshot analysisRules;
+    private volatile RuleSnapshot ruleSnapshot;
 
     public JpaEligibilityPolicyCatalog(
             PolicyJpaRepository repository,
@@ -58,15 +58,15 @@ public class JpaEligibilityPolicyCatalog implements EligibilityPolicyCatalog {
     }
 
     @Override
-    public List<Policy> findAnalysisRules(String category, String regionCode) {
+    public List<Policy> findRulesForEvaluation(String category, String regionCode) {
         if (TransactionSynchronizationManager.isActualTransactionActive()) {
             return findWithRules(category, regionCode);
         }
 
-        String revision = repository.analysisRulesRevision();
-        AnalysisRulesSnapshot snapshot = analysisRules;
+        String revision = repository.activeRulePoliciesRevision();
+        RuleSnapshot snapshot = ruleSnapshot;
         if (snapshot == null || !snapshot.revision().equals(revision)) {
-            snapshot = refreshAnalysisRules();
+            snapshot = refreshRuleSnapshot();
         }
 
         if (category == null && regionCode == null) {
@@ -79,22 +79,22 @@ public class JpaEligibilityPolicyCatalog implements EligibilityPolicyCatalog {
                 .toList();
     }
 
-    private synchronized AnalysisRulesSnapshot refreshAnalysisRules() {
+    private synchronized RuleSnapshot refreshRuleSnapshot() {
         // Check the revision and load rows from the same database snapshot. Callers wait
         // here without a transaction, leaving connections available to the refresh.
-        AnalysisRulesSnapshot refreshed = snapshotTransaction.execute(status -> {
-            String revision = repository.analysisRulesRevision();
-            AnalysisRulesSnapshot current = analysisRules;
+        RuleSnapshot refreshed = snapshotTransaction.execute(status -> {
+            String revision = repository.activeRulePoliciesRevision();
+            RuleSnapshot current = ruleSnapshot;
             if (current != null && current.revision().equals(revision)) {
                 return current;
             }
-            return new AnalysisRulesSnapshot(revision, findWithRules(null, null));
+            return new RuleSnapshot(revision, findWithRules(null, null));
         });
-        analysisRules = Objects.requireNonNull(refreshed);
-        return analysisRules;
+        ruleSnapshot = Objects.requireNonNull(refreshed);
+        return ruleSnapshot;
     }
 
-    private record AnalysisRulesSnapshot(String revision, List<Policy> policies) {
+    private record RuleSnapshot(String revision, List<Policy> policies) {
     }
 
     @Override

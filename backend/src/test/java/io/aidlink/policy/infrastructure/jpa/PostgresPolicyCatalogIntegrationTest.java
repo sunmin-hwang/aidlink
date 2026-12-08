@@ -52,18 +52,18 @@ class PostgresPolicyCatalogIntegrationTest {
                     """, policyId, """
                     {"type":"CONDITION","field":"AGE","operator":"GTE","expectedValues":["19"],"description":"Adult"}
                     """);
-            var first = eligibilityPolicyCatalog.findAnalysisRules(null, null);
-            assertThat(eligibilityPolicyCatalog.findAnalysisRules(null, null)).isSameAs(first);
-            assertThat(eligibilityPolicyCatalog.findAnalysisRules(category, "SEOUL"))
+            var first = eligibilityPolicyCatalog.findRulesForEvaluation(null, null);
+            assertThat(eligibilityPolicyCatalog.findRulesForEvaluation(null, null)).isSameAs(first);
+            assertThat(eligibilityPolicyCatalog.findRulesForEvaluation(category, "SEOUL"))
                     .extracting(Policy::id).containsExactly(policyId);
-            assertThat(eligibilityPolicyCatalog.findAnalysisRules("Other category", "SEOUL")).isEmpty();
+            assertThat(eligibilityPolicyCatalog.findRulesForEvaluation("Other category", "SEOUL")).isEmpty();
 
             jdbc.update("""
                     UPDATE policy_rule
                     SET rule_json = jsonb_set(rule_json, '{description}', '"Updated rule"')
                     WHERE policy_id = ?
                     """, policyId);
-            var updated = eligibilityPolicyCatalog.findAnalysisRules(category, "SEOUL");
+            var updated = eligibilityPolicyCatalog.findRulesForEvaluation(category, "SEOUL");
             assertThat(updated).singleElement().satisfies(result ->
                     assertThat(((ConditionRule) result.rule()).description()).isEqualTo("Updated rule"));
 
@@ -71,7 +71,7 @@ class PostgresPolicyCatalogIntegrationTest {
                     UPDATE policy SET lifecycle_status = 'ARCHIVED', archived_at = CURRENT_TIMESTAMP
                     WHERE id = ?
                     """, policyId);
-            assertThat(eligibilityPolicyCatalog.findAnalysisRules(category, "SEOUL")).isEmpty();
+            assertThat(eligibilityPolicyCatalog.findRulesForEvaluation(category, "SEOUL")).isEmpty();
         } finally {
             jdbc.update("DELETE FROM policy WHERE id = ?", policyId);
         }

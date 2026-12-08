@@ -56,7 +56,7 @@ public class SimulationService {
             SimulationCriteria criteria
     ) {
         UserProfile simulatedProfile = changes.applyTo(currentProfile);
-        List<ComparedPolicy> comparedRules = policyCatalog.findWithRules(null, null)
+        List<ComparedPolicy> comparedRules = policyCatalog.findRulesForEvaluation(null, null)
                 .stream()
                 .map(policy -> new ComparedPolicy(
                         policy,

@@ -9,7 +9,7 @@ public interface EligibilityPolicyCatalog {
 
     List<Policy> findWithRules(String category, String regionCode);
 
-    default List<Policy> findAnalysisRules(String category, String regionCode) {
+    default List<Policy> findRulesForEvaluation(String category, String regionCode) {
         return findWithRules(category, regionCode);
     }
 
