@@ -19,12 +19,14 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.spy;
+import static org.mockito.Mockito.verify;
 
 class SimulationServiceTest {
 
     @Test
-    void importanceOrderShowsChangedEligibilityAndUncertaintyBeforeContinuedEligibility() {
-        InMemoryPolicyCatalog catalog = new InMemoryPolicyCatalog();
+    void importanceOrderUsesSharedRulesAndShowsEligibilityChangesFirst() {
+        InMemoryPolicyCatalog catalog = spy(new InMemoryPolicyCatalog());
         AidLinkMetrics metrics = new AidLinkMetrics(new SimpleMeterRegistry());
         EligibilityService eligibilityService = new EligibilityService(
                 new RuleEngine(new ConditionValueResolver()),
@@ -93,6 +95,7 @@ class SimulationServiceTest {
                 );
         assertThat(result.totalElements()).isEqualTo(5);
         assertThat(result.totalPages()).isEqualTo(1);
+        verify(catalog).findRulesForEvaluation(null, null);
     }
 
     @Test

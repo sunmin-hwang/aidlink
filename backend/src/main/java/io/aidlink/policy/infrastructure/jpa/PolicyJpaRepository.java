@@ -194,7 +194,7 @@ public interface PolicyJpaRepository extends JpaRepository<PolicyEntity, Long> {
             JOIN policy_rule r ON r.policy_id = p.id
             WHERE p.lifecycle_status = 'ACTIVE'
             """, nativeQuery = true)
-    String analysisRulesRevision();
+    String activeRulePoliciesRevision();
 
     @Query("""
             select count(p)
