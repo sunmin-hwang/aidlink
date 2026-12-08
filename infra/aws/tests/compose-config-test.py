@@ -44,6 +44,8 @@ with tempfile.TemporaryDirectory(prefix="aidlink-compose-check-") as directory:
     assert backend["AIDLINK_ACCOUNT_PUBLIC_BASE_URL"] == "https://aidlink.example.com"
     assert lean["services"]["frontend"]["environment"]["NEXT_PUBLIC_API_BASE_URL"] == ""
     assert lean["services"]["backend"]["platform"] == "linux/arm64"
+    assert int(lean["services"]["backend"]["mem_limit"]) == 640 * 1024 ** 2
+    assert int(lean["services"]["backend"]["memswap_limit"]) == (640 + 512) * 1024 ** 2
 
     # Collection defaults on even when the flag is omitted, with an explicit off switch.
     flag = "AIDLINK_GOV24_SCHEDULING_ENABLED=true"
