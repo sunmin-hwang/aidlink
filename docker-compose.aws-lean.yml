@@ -39,7 +39,8 @@ services:
     volumes:
       - account-erasure-ledger:/app/private
     ports: ["127.0.0.1:18080:8080"]
-    mem_limit: 512m
+    mem_limit: 640m
+    memswap_limit: 1152m
     restart: unless-stopped
     logging: *logging
   frontend:
