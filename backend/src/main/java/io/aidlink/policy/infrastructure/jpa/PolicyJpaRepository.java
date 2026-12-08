@@ -184,6 +184,18 @@ public interface PolicyJpaRepository extends JpaRepository<PolicyEntity, Long> {
             @Param("regionCode") String regionCode
     );
 
+    // PostgreSQL row versions detect committed changes even when writers leave timestamps alone.
+    @Query(value = """
+            SELECT coalesce(md5(string_agg(
+                cast(p.id AS text) || '/' || cast(p.xmin AS text) || '/' || cast(r.xmin AS text),
+                ',' ORDER BY p.id
+            )), '')
+            FROM policy p
+            JOIN policy_rule r ON r.policy_id = p.id
+            WHERE p.lifecycle_status = 'ACTIVE'
+            """, nativeQuery = true)
+    String analysisRulesRevision();
+
     @Query("""
             select count(p)
             from PolicyEntity p
