@@ -42,7 +42,7 @@ public class EligibilityAnalysisQueryService {
             EligibilityAnalysisCriteria criteria
     ) {
         List<AnalyzedPolicy> analyzedRules = policyCatalog
-                .findWithRules(criteria.category(), criteria.regionCode())
+                .findAnalysisRules(criteria.category(), criteria.regionCode())
                 .stream()
                 .map(policy -> new AnalyzedPolicy(
                         policy,

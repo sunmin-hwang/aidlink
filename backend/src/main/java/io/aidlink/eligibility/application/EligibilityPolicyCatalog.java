@@ -9,6 +9,10 @@ public interface EligibilityPolicyCatalog {
 
     List<Policy> findWithRules(String category, String regionCode);
 
+    default List<Policy> findAnalysisRules(String category, String regionCode) {
+        return findWithRules(category, regionCode);
+    }
+
     long countWithoutRules(String category, String regionCode);
 
     PageResult<Policy> findPage(
